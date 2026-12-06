@@ -4,150 +4,225 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>a2a-auth-broker — Post-Quantum Inter-Agent Auth Broker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark">PQ</div>
-        <div>
-          <h1>a2a-auth-broker</h1>
-          <p class="subtitle">
-            Post-Quantum Inter-Agent Auth Broker &middot; RFC 8693 + RFC 9449 DPoP + MLDSA65-Ed25519
-          </p>
+    <!-- Sticky 56px Top Nav (Linear top-nav spec) -->
+    <header class="top-nav">
+      <div class="top-nav-inner">
+        <a href="/" class="brand" aria-label="a2a-auth-broker home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M8 1.5L13.5 4.7V11.3L8 14.5L2.5 11.3V4.7L8 1.5Z"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <circle cx="8" cy="8" r="2" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="brand-name">a2a-auth-broker</span>
+        </a>
+
+        <nav class="tab-strip" role="tablist" aria-label="Console views">
+          <button class="tab-pill active" data-tab="flow" role="tab" aria-selected="true">
+            Delegation Flow
+          </button>
+          <button class="tab-pill" data-tab="attacks" role="tab" aria-selected="false">
+            Attack Lab
+          </button>
+          <button class="tab-pill" data-tab="pq" role="tab" aria-selected="false">
+            PQ Benchmark
+          </button>
+          <button class="tab-pill" data-tab="audit" role="tab" aria-selected="false">
+            Audit Log
+          </button>
+          <button class="tab-pill" data-tab="adrs" role="tab" aria-selected="false">
+            ADRs (8)
+          </button>
+        </nav>
+
+        <div class="nav-right">
+          <span class="status-badge" id="broker-health-pill">
+            <span class="status-dot"></span>
+            <span>Checking workers</span>
+          </span>
+          <button class="btn-secondary btn-compact" id="btn-refresh-overview">
+            Refresh
+          </button>
         </div>
-      </div>
-      <div class="badges">
-        <span class="pill pill-pq">Default: MLDSA65-Ed25519</span>
-        <span class="pill pill-tls">TLS 1.3: X25519MLKEM768</span>
-        <span class="pill pill-ok" id="broker-health-pill">Checking workers...</span>
       </div>
     </header>
 
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="flow">1. Live Delegation Flow</button>
-      <button class="tab" data-tab="attacks">2. 7-Scenario Attack Lab</button>
-      <button class="tab" data-tab="pq">3. Post-Quantum Benchmark</button>
-      <button class="tab" data-tab="audit">4. Tamper-Evident Audit Log</button>
-      <button class="tab" data-tab="adrs">5. Engineering ADRs (8)</button>
-    </nav>
-
-    <main class="container">
-      <!-- TAB 1: LIVE DELEGATION FLOW -->
-      <section id="tab-flow" class="panel active">
-        <div class="panel-header">
+    <main class="page-shell">
+      <!-- Compact Craft Header -->
+      <section class="hero-strip">
+        <div class="eyebrow">POST-QUANTUM INTER-AGENT OBSERVABILITY &middot; FIPS 204 + RFC 8693 + RFC 9449</div>
+        <div class="hero-row">
           <div>
-            <h2>Live 4-Worker A2A Topology &amp; Delegation Chain</h2>
-            <p class="muted">
-              Real cross-origin HTTPS calls across 4 isolated Cloudflare Workers with separate MLDSA65-Ed25519 keypairs, live Agent Card/JWKS discovery, per-hop audience scoping, and tiered revocation.
+            <h1 class="page-title">Inter-Agent Auth Broker</h1>
+            <p class="page-lead">
+              Real-time tracing, sender-constrained hybrid PQ token exchange, and atomic cascade revocation across 4 isolated Cloudflare Workers.
             </p>
           </div>
-          <button class="btn btn-secondary" id="btn-refresh-overview">Refresh Discovery</button>
-        </div>
-
-        <div id="topology-grid" class="topology-grid"></div>
-
-        <div class="card controls-card">
-          <div class="controls-row">
-            <label>
-              <span>Subject (`sub`)</span>
-              <input id="input-sub" type="text" value="user:alice" />
-            </label>
-            <label>
-              <span>Signature Algorithm</span>
-              <select id="select-alg">
-                <option value="MLDSA65-Ed25519" selected>MLDSA65-Ed25519 (Hybrid PQ — Default)</option>
-                <option value="ML-DSA-65">ML-DSA-65 (Pure PQ — tests hybrid_pq tier)</option>
-                <option value="EdDSA">EdDSA (Classical — tests downgrade block)</option>
-              </select>
-            </label>
-            <label>
-              <span>DPoP Header Mode</span>
-              <select id="select-dpop-mode">
-                <option value="inline_jwk" selected>inline_jwk (~12.8 KB combined)</option>
-                <option value="kid_jku">kid_jku JWKS-referenced (~10.1 KB combined)</option>
-              </select>
-            </label>
-            <button class="btn btn-primary" id="btn-run-chain">
-              Run Live 3-Hop Chain
-            </button>
-          </div>
-          <p class="hint">
-            Flow: <code>User &rarr; Orchestrator (acme.internal) &rarr; Broker RFC 8693 &rarr; Partner Researcher (partner-research.external, Status List) &rarr; Broker RFC 8693 &rarr; Executor (acme.internal, Synchronous Introspect)</code>
-          </p>
-        </div>
-
-        <div id="chain-output" class="output-area">
-          <div class="empty-state">
-            Click <strong>Run Live 3-Hop Chain</strong> to execute real hybrid post-quantum RFC 8693 token exchanges and DPoP-bound A2A calls across all 4 Workers.
+          <div class="meta-badges">
+            <span class="status-badge status-secure">Default: MLDSA65-Ed25519</span>
+            <span class="status-badge">TLS 1.3: X25519MLKEM768</span>
           </div>
         </div>
       </section>
 
-      <!-- TAB 2: ATTACK LAB -->
-      <section id="tab-attacks" class="panel">
-        <div class="panel-header">
+      <!-- TAB 1: LIVE DELEGATION FLOW -->
+      <section id="tab-flow" class="panel active">
+        <div class="section-head">
           <div>
-            <h2>Live 7-Scenario Attack Lab</h2>
-            <p class="muted">
-              Every scenario fires real malicious requests against the deployed Workers and verifies fail-closed cryptographic, policy, and Durable Object defenses.
+            <div class="eyebrow">LIVE WORKER TOPOLOGY</div>
+            <h2 class="section-title">Enrolled Workers &amp; Trust Domains</h2>
+          </div>
+          <span class="caption-note">Isolated 164 B FIPS 204 PQH-SEED keys &middot; live /.well-known discovery</span>
+        </div>
+
+        <div id="topology-grid" class="topology-grid"></div>
+
+        <!-- Product Console Frame (Linear product-screenshot-card: surface-1, rounded-xl, 24px) -->
+        <div class="console-frame">
+          <div class="console-toolbar">
+            <div class="field-group">
+              <label class="field">
+                <span>Subject (sub)</span>
+                <input id="input-sub" class="text-input" type="text" value="user:alice" />
+              </label>
+              <label class="field">
+                <span>Signature Profile</span>
+                <select id="select-alg" class="text-input">
+                  <option value="MLDSA65-Ed25519" selected>MLDSA65-Ed25519 (Hybrid PQ — Default)</option>
+                  <option value="ML-DSA-65">ML-DSA-65 (Pure PQ — tests hybrid_pq tier)</option>
+                  <option value="EdDSA">EdDSA (Classical — tests downgrade block)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>DPoP Header Mode</span>
+                <select id="select-dpop-mode" class="text-input">
+                  <option value="inline_jwk" selected>inline_jwk (14.2 KB combined)</option>
+                  <option value="kid_jku">kid_jku JWKS-referenced (10.7 KB combined)</option>
+                </select>
+              </label>
+            </div>
+            <div class="toolbar-actions">
+              <button class="btn-primary" id="btn-run-chain">Run Live 3-Hop Chain</button>
+            </div>
+          </div>
+
+          <div class="flow-breadcrumb">
+            <code>User</code>
+            <span class="arrow">&rarr;</span>
+            <code>Orchestrator (acme.internal)</code>
+            <span class="arrow">&rarr;</span>
+            <code>Broker RFC 8693</code>
+            <span class="arrow">&rarr;</span>
+            <code>Partner Researcher (external &middot; Status List)</code>
+            <span class="arrow">&rarr;</span>
+            <code>Broker RFC 8693</code>
+            <span class="arrow">&rarr;</span>
+            <code>Executor (acme.internal &middot; Introspect)</code>
+          </div>
+
+          <div id="chain-output" class="console-body">
+            <div class="empty-state">
+              Run a live 3-hop delegation chain to inspect decoded RFC 8693 <code>act</code> chains, hybrid PQ header budgets, AuthZEN policy traces, and revocation checks across all 4 deployed Workers.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 7-SCENARIO ATTACK LAB -->
+      <section id="tab-attacks" class="panel">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">ADVERSARIAL VERIFICATION</div>
+            <h2 class="section-title">7-Scenario Live Attack Lab</h2>
+            <p class="section-desc">
+              Fires real malicious requests across the deployed Workers to verify fail-closed cryptographic, policy, and Durable Object defenses.
             </p>
           </div>
-          <button class="btn btn-danger" id="btn-run-all-attacks">Run All 7 Live Attacks</button>
+          <button class="btn-primary" id="btn-run-all-attacks">Run All 7 Live Attacks</button>
         </div>
         <div id="attacks-grid" class="attacks-grid"></div>
       </section>
 
       <!-- TAB 3: POST-QUANTUM BENCHMARK -->
       <section id="tab-pq" class="panel">
-        <div class="panel-header">
+        <div class="section-head">
           <div>
-            <h2>Post-Quantum Wire Size &amp; Latency Benchmark</h2>
-            <p class="muted">
-              Live measurement on Cloudflare's Edge contrasting <code>MLDSA65-Ed25519</code> (FIPS 204 + Ed25519 hybrid), pure <code>ML-DSA-65</code>, and classical <code>EdDSA</code> against Cloudflare Workers' 16 KB/header and 32 KB total header budgets.
+            <div class="eyebrow">WIRE BUDGET &amp; CRYPTO-AGILITY</div>
+            <h2 class="section-title">Post-Quantum Edge Benchmark</h2>
+            <p class="section-desc">
+              Live measurement comparing <code>MLDSA65-Ed25519</code>, pure <code>ML-DSA-65</code>, and classical <code>EdDSA</code> against Cloudflare Workers' 16 KB/header and 32 KB total limits.
             </p>
           </div>
-          <button class="btn btn-primary" id="btn-run-benchmark">Run Live Edge Benchmark</button>
+          <button class="btn-primary" id="btn-run-benchmark">Run Live Edge Benchmark</button>
         </div>
-        <div id="benchmark-output" class="output-area">
-          <div class="empty-state">Click <strong>Run Live Edge Benchmark</strong> to measure real signing latency and exact header byte budgets.</div>
+        <div id="benchmark-output" class="console-frame">
+          <div class="empty-state">
+            Click <strong>Run Live Edge Benchmark</strong> to measure real header byte budgets and Edge signing latency across all three algorithm profiles.
+          </div>
         </div>
       </section>
 
       <!-- TAB 4: TAMPER-EVIDENT AUDIT LOG -->
       <section id="tab-audit" class="panel">
-        <div class="panel-header">
+        <div class="section-head">
           <div>
-            <h2>Hash-Chained D1 Audit Log &amp; Hybrid PQ Checkpoints</h2>
-            <p class="muted">
-              Every grant, exchange, policy deny, replay catch, and revocation is linearized through <code>BrokerCoordinatorDO</code>, chained via SHA-256 in D1, and signed with <code>MLDSA65-Ed25519</code>.
+            <div class="eyebrow">CRYPTOGRAPHIC PROVENANCE</div>
+            <h2 class="section-title">Hash-Chained D1 Audit Log</h2>
+            <p class="section-desc">
+              Linearized through <code>BrokerCoordinatorDO</code>, chained via SHA-256 in D1, and signed with <code>MLDSA65-Ed25519</code> checkpoints.
             </p>
           </div>
           <div class="btn-group">
-            <button class="btn btn-primary" id="btn-verify-audit">Verify Hash Chain &amp; PQ Checkpoint</button>
-            <button class="btn btn-secondary" id="btn-refresh-audit">Refresh</button>
+            <button class="btn-primary" id="btn-verify-audit">Verify Chain &amp; PQ Checkpoint</button>
+            <button class="btn-secondary" id="btn-refresh-audit">Refresh</button>
           </div>
         </div>
         <div id="audit-verify-banner"></div>
-        <div id="audit-table-wrap" class="card table-wrap"></div>
+        <div id="audit-table-wrap" class="console-frame table-frame"></div>
       </section>
 
       <!-- TAB 5: ENGINEERING ADRS -->
       <section id="tab-adrs" class="panel">
-        <div class="panel-header">
+        <div class="section-head">
           <div>
-            <h2>Architectural Decision Records (ADR-001 &ndash; ADR-008)</h2>
-            <p class="muted">
-              Rendered live from <code>docs/adr/*.md</code> in the repository. Every cryptographic, protocol, policy, and deployment trade-off is documented transparently.
+            <div class="eyebrow">ARCHITECTURE DOCUMENTATION</div>
+            <h2 class="section-title">Architectural Decision Records (001 &ndash; 008)</h2>
+            <p class="section-desc">
+              Compiled directly from <code>docs/adr/*.md</code>, including real Cloudflare Workers deployment findings (FIPS 204 164 B seed form and Service Bindings transport).
             </p>
           </div>
         </div>
         <div class="adr-layout">
           <aside id="adr-list" class="adr-sidebar"></aside>
-          <article id="adr-viewer" class="card adr-article"></article>
+          <article id="adr-viewer" class="feature-card adr-article"></article>
         </div>
       </section>
     </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>a2a-auth-broker &middot; Design system: <code>DESIGN.md</code> (Linear craft spec)</span>
+        <div class="footer-links">
+          <a href="/.well-known/openid-configuration" target="_blank" rel="noreferrer">OIDC Discovery</a>
+          <a href="/.well-known/jwks.json" target="_blank" rel="noreferrer">Broker JWKS</a>
+          <a href="/statuslist" target="_blank" rel="noreferrer">Status List JWT</a>
+          <a href="/api/audit/verify" target="_blank" rel="noreferrer">Audit Verify API</a>
+        </div>
+      </div>
+    </footer>
 
     <script type="module" src="/app.js"></script>
   </body>

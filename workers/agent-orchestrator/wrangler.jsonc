@@ -1,0 +1,27 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "a2a-agent-orchestrator",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-04",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "services": [
+    { "binding": "BROKER_SVC", "service": "a2a-broker" },
+    { "binding": "RESEARCHER_SVC", "service": "a2a-agent-researcher" },
+    { "binding": "EXECUTOR_SVC", "service": "a2a-agent-executor" }
+  ],
+  "vars": {
+    "AGENT_ID": "spiffe://acme.internal/agent/orchestrator",
+    "AGENT_ORIGIN": "https://a2a-agent-orchestrator.thebes-labs.workers.dev",
+    "BROKER_ORIGIN": "https://a2a-broker.thebes-labs.workers.dev",
+    "RESEARCHER_ID": "spiffe://partner-research.external/agent/researcher",
+    "RESEARCHER_ORIGIN": "https://a2a-agent-researcher.thebes-labs.workers.dev",
+    "EXECUTOR_ID": "spiffe://acme.internal/agent/executor",
+    "EXECUTOR_ORIGIN": "https://a2a-agent-executor.thebes-labs.workers.dev",
+    "ALLOW_DEV_EPHEMERAL_KEY": "false"
+  }
+}

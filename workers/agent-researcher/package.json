@@ -1,0 +1,14 @@
+{
+  "name": "@a2a-broker/agent-researcher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8789",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@a2a-broker/core": "*"
+  }
+}

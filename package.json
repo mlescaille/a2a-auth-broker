@@ -1,0 +1,25 @@
+{
+  "name": "a2a-auth-broker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Post-quantum Inter-Agent (A2A) Auth Broker with RFC 8693 Token Exchange, RFC 9449 DPoP, hybrid ML-DSA-65 + Ed25519 signatures, Durable Object replay/revocation, and hash-chained audit logs on Cloudflare Workers.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "workers/*"
+  ],
+  "scripts": {
+    "build:adrs": "node scripts/generate-adrs-bundle.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "keys:bootstrap": "node scripts/bootstrap-keys.mjs",
+    "deploy:all": "node scripts/deploy-all.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.1",
+    "wrangler": "^4.10.0"
+  }
+}

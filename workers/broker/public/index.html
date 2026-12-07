@@ -34,6 +34,9 @@
           <button class="tab-pill active" data-tab="flow" role="tab" aria-selected="true">
             Delegation Flow
           </button>
+          <button class="tab-pill" data-tab="arch" role="tab" aria-selected="false">
+            Architecture
+          </button>
           <button class="tab-pill" data-tab="attacks" role="tab" aria-selected="false">
             Attack Lab
           </button>
@@ -141,7 +144,188 @@
         </div>
       </section>
 
-      <!-- TAB 2: 7-SCENARIO ATTACK LAB -->
+      <!-- TAB 2: INTERACTIVE ARCHITECTURE DIAGRAM -->
+      <section id="tab-arch" class="panel">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">SYSTEM ARCHITECTURE &amp; TRUST BOUNDARIES</div>
+            <h2 class="section-title">4-Worker Post-Quantum A2A Topology</h2>
+            <p class="section-desc">
+              Step through the 8-stage RFC 8693 + RFC 9449 DPoP protocol flow across separate Cloudflare Worker isolates, internal vs. external trust domains, Durable Object coordination, and D1 hash-chained storage.
+            </p>
+          </div>
+          <div class="btn-group">
+            <button class="btn-secondary btn-compact" id="btn-arch-prev">&larr; Prev</button>
+            <button class="btn-primary btn-compact" id="btn-arch-next">Next Step &rarr;</button>
+          </div>
+        </div>
+
+        <div class="console-frame arch-frame">
+          <div id="arch-step-pills" class="arch-step-pills" role="tablist" aria-label="Protocol steps"></div>
+
+          <div class="arch-svg-wrap">
+            <svg id="arch-svg" viewBox="0 0 1120 500" width="100%" role="img" aria-label="a2a-auth-broker 4-Worker post-quantum architecture diagram">
+              <defs>
+                <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 1 1 L 9 5 L 1 9 z" fill="#3e3e44" />
+                </marker>
+                <marker id="arr-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 1 1 L 9 5 L 1 9 z" fill="#828fff" />
+                </marker>
+                <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 1 1 L 9 5 L 1 9 z" fill="#27a644" />
+                </marker>
+              </defs>
+
+              <!-- Trust Domain Boundary: acme.internal -->
+              <rect x="20" y="20" width="695" height="460" rx="14" fill="#08090a" stroke="#23252a" stroke-dasharray="5 5" />
+              <text x="38" y="44" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="0.6">TRUST DOMAIN: acme.internal (INTERNAL · hybrid_pq · writes allowed)</text>
+
+              <!-- Trust Domain Boundary: partner-research.external -->
+              <rect x="740" y="20" width="360" height="460" rx="14" fill="#08090a" stroke="#34343a" stroke-dasharray="5 5" />
+              <text x="758" y="44" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="0.6">TRUST DOMAIN: partner-research.external</text>
+              <text x="758" y="60" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">(EXTERNAL PARTNER · hybrid_pq · read/summarize only)</text>
+
+              <!-- NODE: User / Console -->
+              <g class="arch-node" data-node="user">
+                <rect x="42" y="76" width="176" height="82" rx="10" fill="#0f1011" stroke="#23252a" />
+                <text x="58" y="102" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">User / Console</text>
+                <text x="58" y="121" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="11">sub: user:alice</text>
+                <text x="58" y="140" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">TLS 1.3 X25519MLKEM768</text>
+              </g>
+
+              <!-- NODE: Broker Worker -->
+              <g class="arch-node" data-node="broker">
+                <rect x="282" y="76" width="408" height="114" rx="12" fill="#141516" stroke="#34343a" />
+                <circle cx="300" cy="99" r="4" fill="#5e6ad2" />
+                <text x="312" y="103" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="14" font-weight="600">a2a-broker (Authority Worker)</text>
+                <text x="300" y="123" fill="#d0d6e0" font-family="JetBrains Mono, monospace" font-size="11">POST /oauth/token (RFC 8693) · /revoke · /introspect</text>
+                <text x="300" y="141" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Two-Stage Policy + Hard Graph Invariants · GET /statuslist</text>
+                <text x="300" y="160" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="10.5">Isolated 164 B FIPS 204 PQH-SEED (MLDSA65-Ed25519)</text>
+                <text x="300" y="177" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">a2a-broker.thebes-labs.workers.dev</text>
+              </g>
+
+              <!-- NODE: Durable Object (BrokerCoordinatorDO) -->
+              <g class="arch-node" data-node="do">
+                <rect x="282" y="216" width="194" height="84" rx="10" fill="#0f1011" stroke="#23252a" />
+                <text x="298" y="240" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="13" font-weight="600">BrokerCoordinatorDO</text>
+                <text x="298" y="259" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">SQLite Linearizable State</text>
+                <text x="298" y="276" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">Atomic DPoP jti · txn revoke</text>
+                <text x="298" y="290" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">Status idx · Audit seq</text>
+              </g>
+
+              <!-- NODE: D1 Database -->
+              <g class="arch-node" data-node="d1">
+                <rect x="496" y="216" width="194" height="84" rx="10" fill="#0f1011" stroke="#23252a" />
+                <text x="512" y="240" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="13" font-weight="600">Cloudflare D1</text>
+                <text x="512" y="259" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Registry + Audit Chain</text>
+                <text x="512" y="276" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">agents · policies · domains</text>
+                <text x="512" y="290" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">SHA-256 chain + PQ checkpoints</text>
+              </g>
+
+              <!-- NODE: Orchestrator Worker -->
+              <g class="arch-node" data-node="orchestrator">
+                <rect x="42" y="348" width="290" height="106" rx="12" fill="#0f1011" stroke="#23252a" />
+                <circle cx="60" cy="371" r="4" fill="#27a644" />
+                <text x="72" y="375" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="14" font-weight="600">a2a-agent-orchestrator</text>
+                <text x="60" y="395" fill="#d0d6e0" font-family="JetBrains Mono, monospace" font-size="10.5">spiffe://acme.internal/agent/orchestrator</text>
+                <text x="60" y="413" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Hop 0 → Hop 1 · Attenuates to read/summarize</text>
+                <text x="60" y="432" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="10">164 B PQH-SEED · /.well-known/agent-card.json</text>
+              </g>
+
+              <!-- NODE: Executor Worker -->
+              <g class="arch-node" data-node="executor">
+                <rect x="380" y="348" width="310" height="106" rx="12" fill="#0f1011" stroke="#23252a" />
+                <circle cx="398" cy="371" r="4" fill="#27a644" />
+                <text x="410" y="375" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="14" font-weight="600">a2a-agent-executor (High-Priv)</text>
+                <text x="398" y="395" fill="#d0d6e0" font-family="JetBrains Mono, monospace" font-size="10.5">spiffe://acme.internal/agent/executor</text>
+                <text x="398" y="413" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Sync /oauth/introspect (0ms revoke window)</text>
+                <text x="398" y="432" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="10">164 B PQH-SEED · hybrid_pq strictly enforced</text>
+              </g>
+
+              <!-- NODE: Partner Researcher Worker -->
+              <g class="arch-node" data-node="researcher">
+                <rect x="764" y="210" width="312" height="124" rx="12" fill="#0f1011" stroke="#34343a" />
+                <circle cx="782" cy="233" r="4" fill="#27a644" />
+                <text x="794" y="237" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="14" font-weight="600">a2a-agent-researcher</text>
+                <text x="782" y="257" fill="#d0d6e0" font-family="JetBrains Mono, monospace" font-size="10.5">spiffe://partner-research.external/.../researcher</text>
+                <text x="782" y="276" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Verifies local signed Token Status List</text>
+                <text x="782" y="294" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Forbids writes · Attenuates to report.summarize</text>
+                <text x="782" y="314" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="10">164 B PQH-SEED · /.well-known/jwks.json</text>
+              </g>
+
+              <!-- EDGES (highlighted dynamically per active step) -->
+              <!-- Step 1: User -> Broker (Root Grant) & User -> Orchestrator -->
+              <path class="arch-edge" data-step="1" d="M 218 112 L 280 112" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <path class="arch-edge" data-step="1" d="M 110 158 L 110 346" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="1" x="226" y="104" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">1. root</text>
+
+              <!-- Step 2: Orchestrator <-> Broker RFC 8693 Exchange (Hop 1) -->
+              <path class="arch-edge" data-step="2" d="M 192 348 L 192 146 L 280 146" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="2" x="122" y="254" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">2. RFC 8693</text>
+              <text class="arch-edge-label" data-step="2" x="122" y="268" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="9.5">aud=researcher</text>
+
+              <!-- Step 3: Orchestrator -> Partner Researcher (Hop 1 A2A + PQ DPoP) -->
+              <path class="arch-edge" data-step="3" d="M 332 454 L 332 470 L 920 470 L 920 336" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="3" x="752" y="462" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">3. A2A Call + MLDSA65-Ed25519 DPoP</text>
+
+              <!-- Step 4: Partner Researcher -> Broker /statuslist + DO replay check -->
+              <path class="arch-edge" data-step="4" d="M 860 210 L 860 112 L 692 112" stroke="#3e3e44" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="4" x="752" y="104" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">4. /statuslist + DO jti</text>
+
+              <!-- Step 5: Partner Researcher -> Broker RFC 8693 Exchange (Hop 2) -->
+              <path class="arch-edge" data-step="5" d="M 810 210 L 810 152 L 692 152" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="5" x="752" y="144" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">5. RFC 8693 (aud=exec)</text>
+
+              <!-- Step 6: Partner Researcher -> Executor (Hop 2 A2A + PQ DPoP) -->
+              <path class="arch-edge" data-step="6" d="M 764 310 L 728 310 L 728 400 L 692 400" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="6" x="752" y="388" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">6. Hop 2 A2A + DPoP</text>
+
+              <!-- Step 7: Executor -> Broker /oauth/introspect -> BrokerCoordinatorDO -->
+              <path class="arch-edge" data-step="7" d="M 442 348 L 442 302" stroke="#3e3e44" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-muted)" />
+              <path class="arch-edge" data-step="7" d="M 380 190 L 380 214" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="7" x="348" y="328" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">7. Sync /introspect</text>
+
+              <!-- Step 8: Broker -> DO audit slot -> D1 Hash Chain + PQ Checkpoint -->
+              <path class="arch-edge" data-step="8" d="M 476 258 L 494 258" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <path class="arch-edge" data-step="8" d="M 592 190 L 592 214" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="8" x="598" y="206" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">8. D1 + PQ cp</text>
+            </svg>
+          </div>
+
+          <!-- Active Step Detail Strip -->
+          <div id="arch-step-detail" class="trace-panel"></div>
+        </div>
+
+        <!-- Two-Up Technical Cards (Linear feature-card) -->
+        <div class="arch-cards-grid">
+          <div class="feature-card">
+            <div class="eyebrow">ISOLATION &amp; TRANSPORT</div>
+            <h3 class="card-heading">4 Separate Isolates &amp; Service Bindings</h3>
+            <p class="card-copy">
+              Every agent runs in its own Cloudflare Worker with an isolated 164-byte NIST FIPS 204 <code>PQH-SEED</code> secret (solving Cloudflare's 5.1 KB Worker secret limit vs. 8.3 KB expanded ML-DSA-65 keys).
+            </p>
+            <div class="kv-row"><span>Same-Account Subrequests</span><code>Service Bindings (avoids Error 1042)</code></div>
+            <div class="kv-row"><span>DPoP URL Fidelity</span><code>Canonical https://*.workers.dev htu</code></div>
+            <div class="kv-row"><span>Linearizable Security State</span><code>SQLite BrokerCoordinatorDO</code></div>
+            <div class="kv-row"><span>Public Discovery</span><code>/.well-known/agent-card.json &amp; jwks.json</code></div>
+          </div>
+
+          <div class="feature-card">
+            <div class="eyebrow">DEFENSE IN DEPTH</div>
+            <h3 class="card-heading">End-to-End Post-Quantum Stack</h3>
+            <p class="card-copy">
+              Combines transport-layer post-quantum key exchange with fail-closed hybrid application signatures, composing cleanly with agent-to-tool checkpoints like <code>agent-license</code>.
+            </p>
+            <div class="kv-row"><span>L1 · Transport</span><code>Cloudflare TLS 1.3 X25519MLKEM768</code></div>
+            <div class="kv-row"><span>L2 · Tokens &amp; PoP</span><code>MLDSA65-Ed25519 (FIPS 204 + RFC 8032)</code></div>
+            <div class="kv-row"><span>L3 · Delegation Policy</span><code>Hard Graph Invariants + AuthZEN Rules</code></div>
+            <div class="kv-row"><span>L4 · Revocation &amp; Audit</span><code>DO Replay + Status List + SHA-256 Chain</code></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 7-SCENARIO ATTACK LAB -->
       <section id="tab-attacks" class="panel">
         <div class="section-head">
           <div>

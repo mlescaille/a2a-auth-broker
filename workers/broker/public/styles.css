@@ -677,6 +677,124 @@ pre {
   word-break: break-word;
 }
 
+/* Architecture Tab (Linear product-screenshot-card + interactive SVG diagram) */
+.arch-frame {
+  margin-bottom: var(--space-lg);
+}
+
+.arch-step-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.arch-step-btn {
+  background: var(--canvas);
+  color: var(--ink-subtle);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-pill);
+  padding: 5px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.arch-step-btn:hover {
+  color: var(--ink);
+  border-color: var(--hairline-strong);
+}
+
+.arch-step-btn.active {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-color: var(--primary);
+}
+
+.arch-svg-wrap {
+  margin: var(--space-md) 0;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+  padding: var(--space-sm);
+  overflow-x: auto;
+}
+
+#arch-svg {
+  display: block;
+  min-width: 780px;
+  height: auto;
+}
+
+.arch-node {
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.arch-node rect {
+  transition: stroke 0.15s ease, fill 0.15s ease, stroke-width 0.15s ease;
+}
+
+.arch-node.is-active rect {
+  stroke: var(--primary);
+  stroke-width: 1.75;
+  fill: #14151a;
+}
+
+.arch-node.is-dimmed {
+  opacity: 0.45;
+}
+
+.arch-edge {
+  transition: stroke 0.15s ease, stroke-width 0.15s ease, opacity 0.15s ease;
+}
+
+.arch-edge.is-active {
+  stroke: var(--primary-hover);
+  stroke-width: 2.25;
+  opacity: 1;
+}
+
+.arch-edge.is-dimmed {
+  opacity: 0.25;
+}
+
+.arch-edge-label {
+  transition: fill 0.15s ease, opacity 0.15s ease;
+}
+
+.arch-edge-label.is-active {
+  fill: var(--ink);
+  font-weight: 500;
+}
+
+.arch-edge-label.is-dimmed {
+  opacity: 0.3;
+}
+
+.arch-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.card-heading {
+  margin: 0 0 var(--space-xs);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.3px;
+  color: var(--ink);
+}
+
+.card-copy {
+  margin: 0 0 var(--space-md);
+  font-size: 14px;
+  color: var(--ink-subtle);
+}
+
 /* Attack Lab Grid (3-up desktop, 2-up tablet, 1-up mobile per DESIGN.md) */
 .attacks-grid {
   display: grid;
@@ -952,6 +1070,7 @@ tbody tr:last-child td {
   }
   .topology-grid,
   .attacks-grid,
+  .arch-cards-grid,
   .adr-layout {
     grid-template-columns: 1fr;
   }

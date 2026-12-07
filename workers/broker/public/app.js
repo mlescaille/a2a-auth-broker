@@ -1,3 +1,123 @@
+const ARCH_STEPS = [
+  {
+    step: 0,
+    label: "Overview",
+    title: "Full 4-Worker Post-Quantum A2A Topology",
+    endpoint: "All 4 Cloudflare Workers · TLS 1.3 X25519MLKEM768",
+    crypto: "MLDSA65-Ed25519 default (164 B FIPS 204 PQH-SEED per Worker)",
+    invariants: "Isolated Worker secrets · Service Bindings transport · Zero shared bearer tokens",
+    summary:
+      "Click any numbered step (1–8) or any Worker node in the diagram to trace how a user request crosses from acme.internal to partner-research.external and back to high-privilege Executor with fail-closed hybrid post-quantum verification.",
+    nodes: ["user", "broker", "do", "d1", "orchestrator", "researcher", "executor"],
+    adrIdx: 0,
+    adrId: "ADR-001",
+  },
+  {
+    step: 1,
+    label: "1. Root Grant",
+    title: "Step 1 · User Root Grant & Orchestrator Trigger",
+    endpoint: "POST /oauth/root-grant → POST orchestrator/a2a/start-chain",
+    crypto: "MLDSA65-Ed25519 JWT (~5.6 KB) bound to Orchestrator cnf.jkt",
+    invariants: "hop=0 · txn root created · Orchestrator JWKS discovered from /.well-known/jwks.json",
+    summary:
+      "Broker verifies Orchestrator's enrolled hybrid PQ key, allocates a status_list index in BrokerCoordinatorDO, and issues a short-lived root grant anchored to sub=user:alice and txn.",
+    nodes: ["user", "broker", "orchestrator"],
+    adrIdx: 1,
+    adrId: "ADR-002",
+  },
+  {
+    step: 2,
+    label: "2. Exchange H1",
+    title: "Step 2 · RFC 8693 Token Exchange (Orchestrator → Partner Researcher)",
+    endpoint: "POST /oauth/token (grant_type=urn:ietf:params:oauth:grant-type:token-exchange)",
+    crypto: "Caller authenticated by MLDSA65-Ed25519 DPoP proof · Atomic DO jti check",
+    invariants: "aud==orchestrator · monotonic scope attenuation · forbid external writes · hybrid_pq tier",
+    summary:
+      "Orchestrator exchanges its root grant for a target-specific token scoped strictly to aud=researcher with narrowed scopes (docs.read, report.summarize) and act=[orchestrator].",
+    nodes: ["orchestrator", "broker", "do"],
+    adrIdx: 5,
+    adrId: "ADR-006",
+  },
+  {
+    step: 3,
+    label: "3. Call Researcher",
+    title: "Step 3 · Cross-Domain A2A Call (acme.internal → partner-research.external)",
+    endpoint: "POST https://a2a-agent-researcher.thebes-labs.workers.dev/a2a/task",
+    crypto: "Authorization: DPoP (~5.7 KB) + DPoP proof (~8.5 KB inline / ~5.0 KB kid_jku)",
+    invariants: "cnf.jkt matches DPoP key · htm/htu/ath exact match · fail-closed dual Ed25519 + ML-DSA-65 verify",
+    summary:
+      "Orchestrator signs a fresh single-use DPoP proof binding method, canonical URL, and SHA-256(access_token) and invokes Partner Researcher across trust domains.",
+    nodes: ["orchestrator", "researcher"],
+    adrIdx: 2,
+    adrId: "ADR-003",
+  },
+  {
+    step: 4,
+    label: "4. Status List",
+    title: "Step 4 · Local Signed Token Status List & Atomic Replay Check",
+    endpoint: "GET /statuslist (statuslist+jwt) + POST /api/dpop/check-replay",
+    crypto: "MLDSA65-Ed25519 signed deflate-compressed bitstring (draft-ietf-oauth-status-list)",
+    invariants: "DPoP jti single-use in BrokerCoordinatorDO · status_list bit[idx] == 0",
+    summary:
+      "Partner Researcher verifies revocation locally against the broker's signed Token Status List (low latency) while rejecting replayed DPoP proofs atomically via BrokerCoordinatorDO.",
+    nodes: ["researcher", "broker", "do"],
+    adrIdx: 6,
+    adrId: "ADR-007",
+  },
+  {
+    step: 5,
+    label: "5. Exchange H2",
+    title: "Step 5 · RFC 8693 Token Exchange (Partner Researcher → Executor)",
+    endpoint: "POST /oauth/token (subject_token=hop1, aud=executor, scope=report.summarize)",
+    crypto: "MLDSA65-Ed25519 DPoP by Partner Researcher · Re-bound cnf.jkt = researcher",
+    invariants: "Acyclic act=[researcher → orchestrator] · hop=2 <= max_depth(3) · exp <= parent.exp",
+    summary:
+      "Partner Researcher cannot forward Orchestrator's token. It must exchange hop-1 at the Broker, which narrows scope further to report.summarize on reports:q4 and blocks cycles or write escalation.",
+    nodes: ["researcher", "broker", "do"],
+    adrIdx: 1,
+    adrId: "ADR-002",
+  },
+  {
+    step: 6,
+    label: "6. Call Executor",
+    title: "Step 6 · High-Privilege A2A Execution (Partner Researcher → Executor)",
+    endpoint: "POST https://a2a-agent-executor.thebes-labs.workers.dev/a2a/execute",
+    crypto: "MLDSA65-Ed25519 Access Token + DPoP proof bound to Partner Researcher key",
+    invariants: "aud==executor · required scope report.summarize · min_crypto_tier=hybrid_pq",
+    summary:
+      "Partner Researcher invokes Executor with the narrowed hop-2 token and a fresh DPoP proof. Any attempt by Orchestrator to reuse hop-1 here fails with audience_mismatch.",
+    nodes: ["researcher", "executor"],
+    adrIdx: 3,
+    adrId: "ADR-004",
+  },
+  {
+    step: 7,
+    label: "7. Sync Introspect",
+    title: "Step 7 · Zero-Window Synchronous Introspection (Kill Switch Guard)",
+    endpoint: "POST /oauth/introspect → BrokerCoordinatorDO.introspectToken(jti)",
+    crypto: "Linearizable SQLite check inside BrokerCoordinatorDO",
+    invariants: "Instant txn cascade revocation check (0ms cache window before privileged action)",
+    summary:
+      "Unlike Partner Researcher's cached Status List, high-privilege Executor queries /oauth/introspect synchronously so an operator txn kill switch blocks execution immediately.",
+    nodes: ["executor", "broker", "do"],
+    adrIdx: 6,
+    adrId: "ADR-007",
+  },
+  {
+    step: 8,
+    label: "8. Audit Chain",
+    title: "Step 8 · Linearized SHA-256 Hash Chain & Hybrid PQ Audit Checkpoint",
+    endpoint: "BrokerCoordinatorDO.reserveAuditSlot → D1 audit_events + audit_checkpoints",
+    crypto: "entry_hash = SHA-256(prev_hash | canonical_json) + MLDSA65-Ed25519 checkpoint JWT",
+    invariants: "Monotonic seq · Tamper-evident chain replayable live via GET /api/audit/verify",
+    summary:
+      "Every grant, exchange, peer decision, replay catch, and revocation is sequenced atomically in BrokerCoordinatorDO, stored in D1, and signed with a post-quantum checkpoint.",
+    nodes: ["broker", "do", "d1"],
+    adrIdx: 7,
+    adrId: "ADR-008",
+  },
+];
+
 const ATTACK_SCENARIOS = [
   {
     id: "confused_deputy",
@@ -506,35 +626,144 @@ document.getElementById("btn-verify-audit").addEventListener("click", async () =
 });
 
 // ADR Explorer
-async function loadAdrs() {
+let adrSelectFn = null;
+
+async function loadAdrs(initialIdx = 0) {
   const list = document.getElementById("adr-list");
   const viewer = document.getElementById("adr-viewer");
-  const res = await fetch("/api/adrs");
-  const data = await res.json();
-  window.__adrsLoaded = true;
+  if (!window.__adrsLoaded) {
+    const res = await fetch("/api/adrs");
+    const data = await res.json();
+    window.__adrsLoaded = true;
+    window.__adrsData = data.adrs;
 
-  const selectAdr = (idx) => {
-    list.querySelectorAll(".adr-item").forEach((el, i) => el.classList.toggle("active", i === idx));
-    viewer.innerHTML = renderMarkdown(data.adrs[idx].markdown);
-  };
+    adrSelectFn = (idx) => {
+      const safe = Math.max(0, Math.min(window.__adrsData.length - 1, idx));
+      list.querySelectorAll(".adr-item").forEach((el, i) => el.classList.toggle("active", i === safe));
+      viewer.innerHTML = renderMarkdown(window.__adrsData[safe].markdown);
+    };
 
-  list.innerHTML = data.adrs
-    .map(
-      (a, idx) => `
-      <button class="adr-item ${idx === 0 ? "active" : ""}" data-idx="${idx}">
-        <small>${escapeHtml(a.id)} &middot; ${escapeHtml(a.status)}</small>
-        <strong>${escapeHtml(a.title)}</strong>
-      </button>
-    `
-    )
-    .join("");
+    list.innerHTML = data.adrs
+      .map(
+        (a, idx) => `
+        <button class="adr-item ${idx === 0 ? "active" : ""}" data-idx="${idx}">
+          <small>${escapeHtml(a.id)} &middot; ${escapeHtml(a.status)}</small>
+          <strong>${escapeHtml(a.title)}</strong>
+        </button>
+      `
+      )
+      .join("");
 
-  list.querySelectorAll(".adr-item").forEach((btn) => {
-    btn.addEventListener("click", () => selectAdr(Number(btn.dataset.idx)));
-  });
-
-  if (data.adrs.length) selectAdr(0);
+    list.querySelectorAll(".adr-item").forEach((btn) => {
+      btn.addEventListener("click", () => adrSelectFn(Number(btn.dataset.idx)));
+    });
+  }
+  if (adrSelectFn) adrSelectFn(initialIdx);
 }
 
+function openAdrTab(idx) {
+  document.querySelectorAll(".tab-pill").forEach((b) => {
+    const isTarget = b.dataset.tab === "adrs";
+    b.classList.toggle("active", isTarget);
+    b.setAttribute("aria-selected", String(isTarget));
+  });
+  document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+  document.getElementById("tab-adrs").classList.add("active");
+  loadAdrs(idx);
+}
+
+// Interactive Architecture Diagram Controller
+let activeArchStep = 0;
+
+function renderArchStep(stepIdx) {
+  activeArchStep = ((stepIdx % ARCH_STEPS.length) + ARCH_STEPS.length) % ARCH_STEPS.length;
+  const s = ARCH_STEPS[activeArchStep];
+
+  const pills = document.getElementById("arch-step-pills");
+  pills.innerHTML = ARCH_STEPS.map(
+    (item, i) => `
+      <button class="arch-step-btn ${i === activeArchStep ? "active" : ""}" data-step="${i}">
+        ${escapeHtml(item.label)}
+      </button>
+    `
+  ).join("");
+
+  pills.querySelectorAll("button[data-step]").forEach((btn) => {
+    btn.addEventListener("click", () => renderArchStep(Number(btn.dataset.step)));
+  });
+
+  // Update SVG nodes
+  const svg = document.getElementById("arch-svg");
+  svg.querySelectorAll(".arch-node").forEach((nodeEl) => {
+    const name = nodeEl.getAttribute("data-node");
+    const isHit = s.nodes.includes(name);
+    nodeEl.classList.toggle("is-active", activeArchStep !== 0 && isHit);
+    nodeEl.classList.toggle("is-dimmed", activeArchStep !== 0 && !isHit);
+  });
+
+  // Update SVG edges & labels
+  svg.querySelectorAll(".arch-edge").forEach((edgeEl) => {
+    const edgeStep = Number(edgeEl.getAttribute("data-step"));
+    const isHit = activeArchStep === 0 ? false : edgeStep === activeArchStep;
+    edgeEl.classList.toggle("is-active", isHit);
+    edgeEl.classList.toggle("is-dimmed", activeArchStep !== 0 && !isHit);
+    edgeEl.setAttribute("marker-end", isHit ? "url(#arr-active)" : "url(#arr-muted)");
+  });
+
+  svg.querySelectorAll(".arch-edge-label").forEach((lblEl) => {
+    const lblStep = Number(lblEl.getAttribute("data-step"));
+    const isHit = activeArchStep !== 0 && lblStep === activeArchStep;
+    lblEl.classList.toggle("is-active", isHit);
+    lblEl.classList.toggle("is-dimmed", activeArchStep !== 0 && !isHit);
+  });
+
+  // Update detail strip
+  const detail = document.getElementById("arch-step-detail");
+  detail.innerHTML = `
+    <div class="trace-head">
+      <span class="trace-title">
+        <span class="status-dot ${activeArchStep === 0 ? "ok" : "accent"}"></span>
+        ${escapeHtml(s.title)}
+      </span>
+      <button class="btn-secondary btn-compact" id="btn-jump-adr">
+        Read ${escapeHtml(s.adrId)} &rarr;
+      </button>
+    </div>
+    <p class="card-copy" style="margin-bottom:10px;">${escapeHtml(s.summary)}</p>
+    <div class="metrics-grid">
+      <div class="metric-cell"><span>Endpoint / Transport</span><strong>${escapeHtml(s.endpoint)}</strong></div>
+      <div class="metric-cell"><span>Cryptography</span><strong>${escapeHtml(s.crypto)}</strong></div>
+      <div class="metric-cell"><span>Enforced Invariants</span><strong>${escapeHtml(s.invariants)}</strong></div>
+    </div>
+  `;
+
+  document.getElementById("btn-jump-adr").addEventListener("click", () => openAdrTab(s.adrIdx));
+}
+
+function initArchitectureDiagram() {
+  document.getElementById("btn-arch-prev").addEventListener("click", () => renderArchStep(activeArchStep - 1));
+  document.getElementById("btn-arch-next").addEventListener("click", () => renderArchStep(activeArchStep + 1));
+
+  // Clicking a Worker node jumps to its primary step in the diagram
+  const nodeToStep = {
+    user: 1,
+    orchestrator: 2,
+    researcher: 3,
+    broker: 5,
+    executor: 6,
+    do: 7,
+    d1: 8,
+  };
+  document.querySelectorAll("#arch-svg .arch-node").forEach((el) => {
+    el.addEventListener("click", () => {
+      const targetStep = nodeToStep[el.getAttribute("data-node")] ?? 0;
+      renderArchStep(targetStep);
+    });
+  });
+
+  renderArchStep(0);
+}
+
+initArchitectureDiagram();
 initAttackLab();
 loadOverview(false);

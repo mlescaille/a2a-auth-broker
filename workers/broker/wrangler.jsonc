@@ -37,13 +37,15 @@
   "services": [
     { "binding": "ORCHESTRATOR_SVC", "service": "a2a-agent-orchestrator" },
     { "binding": "RESEARCHER_SVC", "service": "a2a-agent-researcher" },
-    { "binding": "EXECUTOR_SVC", "service": "a2a-agent-executor" }
+    { "binding": "EXECUTOR_SVC", "service": "a2a-agent-executor" },
+    { "binding": "CHECKPOINT_SVC", "service": "a2a-tool-checkpoint" }
   ],
   "vars": {
     "BROKER_ORIGIN": "https://a2a-broker.thebes-labs.workers.dev",
     "ORCHESTRATOR_ORIGIN": "https://a2a-agent-orchestrator.thebes-labs.workers.dev",
     "RESEARCHER_ORIGIN": "https://a2a-agent-researcher.thebes-labs.workers.dev",
     "EXECUTOR_ORIGIN": "https://a2a-agent-executor.thebes-labs.workers.dev",
+    "CHECKPOINT_ORIGIN": "https://a2a-tool-checkpoint.thebes-labs.workers.dev",
     "ALLOW_DEV_EPHEMERAL_KEY": "false"
   }
 }

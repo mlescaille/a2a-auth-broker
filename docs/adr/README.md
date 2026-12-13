@@ -12,3 +12,4 @@ Every major cryptographic, protocol, policy, and deployment decision in `a2a-aut
 | [ADR-006](006-declarative-policy-engine-and-graph-invariants.md) | Declarative TypeScript Policy Engine + Hard Graph Invariants vs. Embedded Cedar WASM | Accepted |
 | [ADR-007](007-durable-object-replay-revocation-and-status-lists.md) | Durable Object Atomic Replay Cache, Cascade `txn` Revocation & OAuth Token Status Lists | Accepted |
 | [ADR-008](008-multi-worker-topology-and-hash-chained-audit-log.md) | 4-Worker Deployment Topology & Hash-Chained D1 Tamper-Evident Audit Log | Accepted |
+| [ADR-009](009-agent-license-terminal-checkpoint-composition.md) | Composing A2A Token Exchange with Terminal `agent-license` Mandate Checkpoints | Accepted |

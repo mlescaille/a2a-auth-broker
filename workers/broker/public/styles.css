@@ -413,7 +413,7 @@ button:disabled {
 /* Topology Cards (feature-card: surface-1, rounded-lg 12px, 1px hairline, subtle top edge highlight) */
 .topology-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--space-md);
   margin-bottom: var(--space-lg);
 }

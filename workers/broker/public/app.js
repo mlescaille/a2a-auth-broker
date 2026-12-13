@@ -2,13 +2,13 @@ const ARCH_STEPS = [
   {
     step: 0,
     label: "Overview",
-    title: "Full 4-Worker Post-Quantum A2A Topology",
-    endpoint: "All 4 Cloudflare Workers · TLS 1.3 X25519MLKEM768",
+    title: "Full 5-Worker Post-Quantum A2A + agent-license Topology",
+    endpoint: "All 5 Cloudflare Workers · TLS 1.3 X25519MLKEM768",
     crypto: "MLDSA65-Ed25519 default (164 B FIPS 204 PQH-SEED per Worker)",
-    invariants: "Isolated Worker secrets · Service Bindings transport · Zero shared bearer tokens",
+    invariants: "Isolated Worker secrets · Service Bindings transport · External agent-license PEP",
     summary:
-      "Click any numbered step (1–8) or any Worker node in the diagram to trace how a user request crosses from acme.internal to partner-research.external and back to high-privilege Executor with fail-closed hybrid post-quantum verification.",
-    nodes: ["user", "broker", "do", "d1", "orchestrator", "researcher", "executor"],
+      "Click any numbered step (1–10) or any Worker node in the diagram to trace how a user request crosses from acme.internal to partner-research.external, returns to Executor, bridges to an agent-license+jwt, and clears the external a2a-tool-checkpoint Worker.",
+    nodes: ["user", "broker", "do", "d1", "orchestrator", "researcher", "executor", "checkpoint"],
     adrIdx: 0,
     adrId: "ADR-001",
   },
@@ -116,6 +116,32 @@ const ARCH_STEPS = [
     adrIdx: 7,
     adrId: "ADR-008",
   },
+  {
+    step: 9,
+    label: "9. License Bridge",
+    title: "Step 9 · A2A → agent-license Bridge (POST /v1/licenses/bridge)",
+    endpoint: "Executor → Broker POST /v1/licenses/bridge (DPoP authenticated)",
+    crypto: "Issues MLDSA65-Ed25519 agent-license+jwt (urn:agent-license:tool)",
+    invariants: "a2a.aud==executor · tool actions subset of A2A scope · preserves txn, act chain & req_hash",
+    summary:
+      "Executor cannot mint its own tool license. It presents its verified Hop-2 A2A token and DPoP proof to the Broker, which mints a narrowed agent-license+jwt targeting a2a-tool-checkpoint.",
+    nodes: ["executor", "broker", "do"],
+    adrIdx: 8,
+    adrId: "ADR-009",
+  },
+  {
+    step: 10,
+    label: "10. Tool Checkpoint",
+    title: "Step 10 · External agent-license Checkpoint & OpenID AuthZEN 1.0",
+    endpoint: "Executor → a2a-tool-checkpoint POST /v1/invoke (5th Isolated Worker)",
+    crypto: "Agent-License + Executor-signed Agent-Justification (MLDSA65-Ed25519)",
+    invariants: "7 spec checks · justification.jti replay · atomic DO budget · AuthZEN permit-bound-call",
+    summary:
+      "Checked strictly outside Executor: a2a-tool-checkpoint verifies license, justification, mandate basis/goal, atomic max_calls budget, and AuthZEN mandate policy before running the terminal tool.",
+    nodes: ["executor", "checkpoint", "do"],
+    adrIdx: 8,
+    adrId: "ADR-009",
+  },
 ];
 
 const ATTACK_SCENARIOS = [
@@ -160,6 +186,18 @@ const ATTACK_SCENARIOS = [
     title: "7. Hybrid PQ Strip + EdDSA Downgrade",
     expected: "hybrid_signature_invalid + crypto_downgrade_denied",
     desc: "(A) Corrupts 1 byte in the ML-DSA-65 half leaving Ed25519 intact; (B) Attempts an EdDSA-only exchange against hybrid_pq domains.",
+  },
+  {
+    id: "mandate_basis_mismatch",
+    title: "8. agent-license Mandate Basis Lie",
+    expected: "justification_mismatch (403)",
+    desc: "Executor bridges a valid user_goal license from the A2A chain, then signs an Agent-Justification falsely claiming basis=user_request.",
+  },
+  {
+    id: "agent_initiated_write_and_budget",
+    title: "9. agent_initiated Write + Budget Cap",
+    expected: "forbid-agent-initiated-writes + budget_exceeded (403)",
+    desc: "(A) agent_initiated attempts a write verb (reports.write) blocked by AuthZEN; (B) Exceeds max_calls=1 license budget caught atomically in DO.",
   },
 ];
 
@@ -269,9 +307,11 @@ async function loadOverview(refresh = false) {
     const res = await fetch(`/api/overview${refresh ? "?refresh=1" : ""}`);
     const data = await res.json();
     const onlineCount = data.agents.filter((a) => a.online).length;
+    const cpOnline = data.checkpoint?.online === true;
+    const totalOnline = 1 + onlineCount + (cpOnline ? 1 : 0);
     pill.innerHTML = `
-      <span class="status-dot ${onlineCount === 3 ? "ok" : "deny"}"></span>
-      <span>${onlineCount + 1}/4 Workers Online</span>
+      <span class="status-dot ${totalOnline === 5 ? "ok" : "deny"}"></span>
+      <span>${totalOnline}/5 Workers Online</span>
     `;
 
     const brokerCard = `
@@ -308,7 +348,23 @@ async function loadOverview(refresh = false) {
       )
       .join("");
 
-    grid.innerHTML = brokerCard + peerCards;
+    const cpCard = `
+      <div class="node-card">
+        <div class="node-head">
+          <span class="node-name">Tool Checkpoint</span>
+          <span class="status-badge">
+            <span class="status-dot ${cpOnline ? "ok" : "deny"}"></span>
+            ${cpOnline ? "Live" : "Offline"}
+          </span>
+        </div>
+        <div class="kv-row"><span>Boundary</span><code>agent-license/v1+pq</code></div>
+        <div class="kv-row"><span>PDP Spec</span><code>OpenID AuthZEN 1.0</code></div>
+        <div class="kv-row"><span>Budgets / Replay</span><code>BrokerCoordinatorDO</code></div>
+        <div class="kv-row"><span>Policies</span><code>3 mandate rules</code></div>
+      </div>
+    `;
+
+    grid.innerHTML = brokerCard + peerCards + cpCard;
   } catch (err) {
     pill.innerHTML = `<span class="status-dot deny"></span><span>Overview Error</span>`;
     grid.innerHTML = `<div class="feature-card">Failed to load overview: ${escapeHtml(err.message)}</div>`;
@@ -331,6 +387,7 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
         sub: document.getElementById("input-sub").value.trim() || "user:alice",
         alg: document.getElementById("select-alg").value,
         dpop_mode: document.getElementById("select-dpop-mode").value,
+        mandate_type: document.getElementById("select-mandate").value,
       }),
     });
     const data = await res.json();
@@ -373,6 +430,7 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
 
       ${renderHopCard("Hop 1 · Orchestrator (acme.internal) → Partner Researcher (partner-research.external)", hop1, data.chain_result.downstream.researcher?.verification)}
       ${renderHopCard("Hop 2 · Partner Researcher (partner-research.external) → Executor (acme.internal)", hop2, exec.verification)}
+      ${renderCheckpointCard(exec.agent_license_checkpoint)}
     `;
 
     const revBtn = document.getElementById("btn-revoke-live-txn");
@@ -427,6 +485,40 @@ function renderHopCard(title, hop, peerVerif) {
       <details>
         <summary>Inspect Decoded RFC 9449 DPoP Proof &amp; AuthZEN Policy Trace</summary>
         <pre>${escapeHtml(JSON.stringify({ authzen: hop.authzen, dpop_header: hop.decoded_dpop?.header, dpop_payload: hop.decoded_dpop?.payload }, null, 2))}</pre>
+      </details>
+    </div>
+  `;
+}
+
+function renderCheckpointCard(cp) {
+  if (!cp) return "";
+  const v = cp.checkpoint_response?.verification || {};
+  const toolRes = cp.checkpoint_response?.tool_result || {};
+  return `
+    <div class="trace-panel ok-border">
+      <div class="trace-head">
+        <span class="trace-title">
+          <span class="status-dot ${cp.decision === "allow" ? "ok" : "deny"}"></span>
+          Hop 3 · External agent-license Checkpoint (a2a-tool-checkpoint · 5th Worker)
+        </span>
+        <span class="status-badge status-secure">mandate: ${escapeHtml(v.mandate?.type || "user_goal")} &middot; AuthZEN: ${escapeHtml((v.authzen?.context?.determining_policies || []).join(", "))}</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-cell"><span>Agent-License Header</span><strong>${cp.license_bytes} B</strong></div>
+        <div class="metric-cell"><span>Agent-Justification</span><strong>${cp.justification_bytes} B</strong></div>
+        <div class="metric-cell"><span>Combined Headers</span><strong>${cp.combined_license_header_bytes} B</strong></div>
+        <div class="metric-cell"><span>Atomic DO Budget</span><strong>${v.budget_used ?? 1} / ${v.budget_max ?? "∞"}</strong></div>
+        <div class="metric-cell"><span>Justification Basis</span><strong>${escapeHtml(v.basis || "n/a")}</strong></div>
+        <div class="metric-cell"><span>Checkpoint Verify</span><strong>${v.license_verify_ms ?? 0}ms / ${v.justification_verify_ms ?? 0}ms</strong></div>
+      </div>
+      <div class="provenance-line">Accepted why: "${escapeHtml(toolRes.why_accepted || "")}" &mdash; ${escapeHtml(toolRes.summary || "")}</div>
+      <details>
+        <summary>Inspect Decoded agent-license+jwt (urn:agent-license:tool, mandate, act chain, req_hash)</summary>
+        <pre>${escapeHtml(JSON.stringify(cp.decoded_license, null, 2))}</pre>
+      </details>
+      <details>
+        <summary>Inspect Decoded agent-justification+jwt &amp; OpenID AuthZEN 1.0 Decision</summary>
+        <pre>${escapeHtml(JSON.stringify({ justification: cp.decoded_justification, authzen: v.authzen }, null, 2))}</pre>
       </details>
     </div>
   `;
@@ -753,6 +845,7 @@ function initArchitectureDiagram() {
     executor: 6,
     do: 7,
     d1: 8,
+    checkpoint: 10,
   };
   document.querySelectorAll("#arch-svg .arch-node").forEach((el) => {
     el.addEventListener("click", () => {

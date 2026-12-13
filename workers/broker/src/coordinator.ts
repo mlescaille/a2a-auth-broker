@@ -76,6 +76,11 @@ export class BrokerCoordinatorDO extends DurableObject<BrokerEnv> {
           reason TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS license_budgets (
+          license_jti TEXT PRIMARY KEY,
+          used_calls INTEGER NOT NULL DEFAULT 0
+        );
+
         CREATE TABLE IF NOT EXISTS meta (
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL
@@ -132,6 +137,34 @@ export class BrokerCoordinatorDO extends DurableObject<BrokerEnv> {
     }
 
     return { accepted: true, seenBefore: false };
+  }
+
+  /**
+   * Atomically enforces agent-license budget.max_calls across edge PoPs.
+   */
+  async consumeLicenseBudget(
+    licenseJti: string,
+    maxCalls?: number
+  ): Promise<{ allowed: boolean; used: number }> {
+    const rows = this.ctx.storage.sql
+      .exec<{ used_calls: number }>(
+        "SELECT used_calls FROM license_budgets WHERE license_jti = ?",
+        licenseJti
+      )
+      .toArray();
+    const current = rows[0]?.used_calls ?? 0;
+
+    if (maxCalls !== undefined && current >= maxCalls) {
+      return { allowed: false, used: current };
+    }
+
+    const next = current + 1;
+    this.ctx.storage.sql.exec(
+      "INSERT INTO license_budgets (license_jti, used_calls) VALUES (?, ?) ON CONFLICT(license_jti) DO UPDATE SET used_calls = excluded.used_calls",
+      licenseJti,
+      next
+    );
+    return { allowed: true, used: next };
   }
 
   async allocateStatusIndex(): Promise<number> {

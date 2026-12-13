@@ -17,6 +17,7 @@ export function getBrokerOutboundFetch(env: BrokerEnv): typeof fetch {
     { origin: env.ORCHESTRATOR_ORIGIN, service: env.ORCHESTRATOR_SVC },
     { origin: env.RESEARCHER_ORIGIN, service: env.RESEARCHER_SVC },
     { origin: env.EXECUTOR_ORIGIN, service: env.EXECUTOR_SVC },
+    { origin: env.CHECKPOINT_ORIGIN, service: env.CHECKPOINT_SVC },
   ]);
 }
 

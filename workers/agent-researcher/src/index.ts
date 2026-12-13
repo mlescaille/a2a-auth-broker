@@ -209,6 +209,7 @@ export default {
           task?: string;
           dpop_mode?: DpopHeaderMode;
           alg?: SupportedAlg;
+          mandate_type?: string;
           stop_at_researcher?: boolean;
         };
 
@@ -300,6 +301,7 @@ export default {
           },
           body: JSON.stringify({
             task: body.task ?? "Summarize Q4 risk disclosures",
+            mandate_type: body.mandate_type ?? "user_goal",
             research_findings: findings.extracted_facts,
           }),
         });

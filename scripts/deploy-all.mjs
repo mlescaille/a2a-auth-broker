@@ -26,6 +26,7 @@ const workers = [
   { key: "orchestrator", dir: "workers/agent-orchestrator", secretName: "AGENT_PRIVATE_KEY_JSON" },
   { key: "researcher", dir: "workers/agent-researcher", secretName: "AGENT_PRIVATE_KEY_JSON" },
   { key: "executor", dir: "workers/agent-executor", secretName: "AGENT_PRIVATE_KEY_JSON" },
+  { key: "checkpoint", dir: "workers/tool-checkpoint", secretName: null },
 ];
 
 if (process.argv.includes("--deploy-only")) {
@@ -102,6 +103,7 @@ replaceVars(path.join(root, "workers", "broker", "wrangler.jsonc"), {
   ORCHESTRATOR_ORIGIN: deployedUrls.orchestrator,
   RESEARCHER_ORIGIN: deployedUrls.researcher,
   EXECUTOR_ORIGIN: deployedUrls.executor,
+  CHECKPOINT_ORIGIN: deployedUrls.checkpoint,
 });
 
 replaceVars(path.join(root, "workers", "agent-orchestrator", "wrangler.jsonc"), {
@@ -123,14 +125,23 @@ replaceVars(path.join(root, "workers", "agent-executor", "wrangler.jsonc"), {
   BROKER_ORIGIN: deployedUrls.broker,
   ORCHESTRATOR_ORIGIN: deployedUrls.orchestrator,
   RESEARCHER_ORIGIN: deployedUrls.researcher,
+  CHECKPOINT_ORIGIN: deployedUrls.checkpoint,
+});
+
+replaceVars(path.join(root, "workers", "tool-checkpoint", "wrangler.jsonc"), {
+  CHECKPOINT_ORIGIN: deployedUrls.checkpoint,
+  BROKER_ORIGIN: deployedUrls.broker,
+  EXECUTOR_ORIGIN: deployedUrls.executor,
 });
 
 // 6. Push isolated MLDSA65-Ed25519 private keys as Wrangler Secrets & redeploy with live URLs
 for (const w of workers) {
-  const keyFile = path.join(root, ".keys", `${path.basename(w.dir)}.json`);
-  const keyJson = fs.readFileSync(keyFile, "utf8").trim();
-  console.log(`Uploading isolated secret ${w.secretName} to ${w.key}...`);
-  runWrangler(["secret", "put", w.secretName], path.join(root, w.dir), keyJson);
+  if (w.secretName) {
+    const keyFile = path.join(root, ".keys", `${path.basename(w.dir)}.json`);
+    const keyJson = fs.readFileSync(keyFile, "utf8").trim();
+    console.log(`Uploading isolated secret ${w.secretName} to ${w.key}...`);
+    runWrangler(["secret", "put", w.secretName], path.join(root, w.dir), keyJson);
+  }
   console.log(`Deploying ${w.key} (final pass with live origins)...`);
   runWrangler(["deploy"], path.join(root, w.dir));
 }

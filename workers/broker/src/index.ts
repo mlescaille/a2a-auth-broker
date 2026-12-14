@@ -1,14 +1,17 @@
 import {
   A2A_ACCESS_TOKEN_TYP,
+  AGENT_LICENSE_TOOL_TYPE,
   BrokerError,
   SUPPORTED_ALGS,
   TOKEN_EXCHANGE_GRANT_TYPE,
   buildNextActChain,
   computeJwkThumbprint,
+  computeUserRequestHash,
   evaluateExchangePolicy,
   exportPublicJwks,
   isSupportedAlg,
   issueA2AAccessToken,
+  issueAgentLicense,
   normalizeAuthorizationDetails,
   parseScopeList,
   selectKeyForAlg,
@@ -16,6 +19,7 @@ import {
   verifyDpopProof,
   verifyJws,
   type A2AAccessTokenClaims,
+  type AgentMandate,
   type AuthorizationDetail,
   type DpopHeaderMode,
   type SupportedAlg,
@@ -27,7 +31,11 @@ import {
   verifyStoredAuditLog,
 } from "./audit-store.js";
 import { BrokerCoordinatorDO } from "./coordinator.js";
-import { discoverEnrolledAgent, findAgentMatchingJkt } from "./discovery.js";
+import {
+  discoverEnrolledAgent,
+  findAgentMatchingJkt,
+  getBrokerOutboundFetch,
+} from "./discovery.js";
 import { getBrokerKeySet } from "./keys.js";
 import {
   mintRootGrantForOrchestrator,
@@ -473,6 +481,182 @@ export default {
         return await handleTokenExchange(request, env);
       }
 
+      // A2A -> agent-license Bridge (POST /v1/licenses/bridge)
+      // Exchanges a verified A2A Hop-2 token + Executor DPoP for a spec-compliant
+      // agent-license+jwt targeting a2a-tool-checkpoint (ADR-009).
+      if (request.method === "POST" && pathname === "/v1/licenses/bridge") {
+        await ensureSeeded(env);
+        const body = await parseJsonOrFormBody(request);
+        const a2aToken = body.a2a_token;
+        if (typeof a2aToken !== "string") {
+          throw new BrokerError("invalid_request", "a2a_token is required", 400);
+        }
+        const dpopHeader = request.headers.get("DPoP");
+        if (!dpopHeader) {
+          throw new BrokerError("invalid_dpop_proof", "DPoP proof is required to bridge a license", 401);
+        }
+
+        const state = await loadRegistryState(env);
+        const brokerKeys = await getBrokerKeySet(env);
+        const brokerJwks = exportPublicJwks(brokerKeys);
+        const brokerOrigin = env.BROKER_ORIGIN.replace(/\/+$/, "");
+        const checkpointAud = env.CHECKPOINT_ORIGIN.replace(/\/+$/, "");
+
+        // 1. Verify A2A token signature + active status in BrokerCoordinatorDO
+        const verifiedA2a = await verifyJws<A2AAccessTokenClaims>(
+          a2aToken,
+          (h) => brokerJwks.keys.find((k) => k.kid === h.kid) ?? brokerJwks.keys.find((k) => k.alg === h.alg) ?? null,
+          { expectedTyp: A2A_ACCESS_TOKEN_TYP, requireExp: true }
+        );
+        const a2a = verifiedA2a.payload;
+        const stub = env.BROKER_COORDINATOR.getByName("realm:default");
+        const intro = await stub.introspectToken(a2a.jti);
+        if (!intro.active) {
+          throw new BrokerError(intro.revoked ? "token_revoked" : "token_expired", "Cannot bridge inactive A2A token", 401);
+        }
+
+        // 2. Verify calling agent DPoP + atomic replay check + match a2a.aud
+        const verifiedDpop = await verifyDpopProof({
+          proof: dpopHeader,
+          method: request.method,
+          url: request.url,
+        });
+        const replay = await stub.checkAndRecordDpopJti(verifiedDpop.payload.jti, 120);
+        if (!replay.accepted) {
+          throw new BrokerError("dpop_replay_detected", "DPoP jti already consumed", 401);
+        }
+        const callerMatch = await findAgentMatchingJkt(env, state.agents, verifiedDpop.jkt);
+        if (!callerMatch || (a2a.aud !== callerMatch.agent.id && a2a.aud !== callerMatch.agent.origin)) {
+          throw new BrokerError(
+            "audience_mismatch",
+            "Only the A2A token's intended audience agent may bridge it into an agent-license",
+            403
+          );
+        }
+
+        // 3. Enforce strict scope subset against A2A grant (unless testing ceiling bypass explicitly)
+        const grantedA2aScopes = new Set(parseScopeList(a2a.scope));
+        const requestedActions = Array.isArray(body.actions)
+          ? (body.actions as string[])
+          : Array.from(grantedA2aScopes);
+        const skipCeiling = body.test_force_unsafe_ceiling === true;
+        if (!skipCeiling) {
+          for (const actName of requestedActions) {
+            if (!grantedA2aScopes.has(actName)) {
+              throw new BrokerError(
+                "scope_widening_denied",
+                `Requested tool action '${actName}' exceeds A2A grant [${a2a.scope}]`,
+                403
+              );
+            }
+          }
+        }
+
+        const requestedLocations = Array.isArray(body.locations)
+          ? (body.locations as string[])
+          : Array.from(new Set(a2a.authorization_details.flatMap((d) => d.resources)));
+
+        const mandate = (body.mandate ?? {
+          type: "user_goal",
+          goal: "Summarize Q4 financial risk disclosures for user:alice",
+        }) as AgentMandate;
+
+        const maxCalls =
+          typeof body.max_calls === "number"
+            ? body.max_calls
+            : mandate.type === "agent_initiated"
+              ? 2
+              : 3;
+
+        const reqHash =
+          typeof body.user_request === "string"
+            ? await computeUserRequestHash(body.user_request)
+            : await computeUserRequestHash(`a2a-txn:${a2a.txn}`);
+
+        const license = issueAgentLicense({
+          issuer: brokerOrigin,
+          checkpointAud,
+          sub: a2a.sub,
+          agentId: callerMatch.agent.id,
+          act: buildNextActChain(callerMatch.agent.id, a2a.act),
+          mandate,
+          authorizationDetails: [
+            {
+              type: AGENT_LICENSE_TOOL_TYPE,
+              actions: requestedActions,
+              locations: requestedLocations,
+              budget: { max_calls: maxCalls },
+            },
+          ],
+          txn: a2a.txn,
+          reqHash,
+          a2aParentJti: a2a.jti,
+          ttlSeconds: 60,
+          maxExp: a2a.exp,
+          signingKey: brokerKeys.primary,
+          skipCeilingCheckForTest: skipCeiling,
+        });
+
+        const auditRec = await appendAuditEvent(env, {
+          ts: new Date().toISOString(),
+          event_type: "license_bridged",
+          decision: "allow",
+          code: "allow",
+          txn: a2a.txn,
+          jti: license.claims.jti,
+          caller_agent: callerMatch.agent.id,
+          target_agent: checkpointAud,
+          sub: a2a.sub,
+          alg: license.jwt.alg,
+          hop: a2a.hop + 1,
+          details: {
+            a2a_parent_jti: a2a.jti,
+            mandate_type: mandate.type,
+            actions: requestedActions,
+            locations: requestedLocations,
+            max_calls: maxCalls,
+            license_bytes: license.jwt.bytes,
+            sign_ms: license.jwt.durationMs,
+          },
+        });
+
+        return jsonResponse({
+          license_jwt: license.jwt.token,
+          claims: license.claims,
+          alg: license.jwt.alg,
+          bytes: license.jwt.bytes,
+          sign_ms: license.jwt.durationMs,
+          audit_seq: auditRec.seq,
+        });
+      }
+
+      // Checkpoint helper: atomic license call budget in BrokerCoordinatorDO
+      if (request.method === "POST" && pathname === "/api/checkpoint/budget") {
+        const body = await parseJsonOrFormBody(request);
+        if (typeof body.license_jti !== "string") {
+          throw new BrokerError("invalid_request", "license_jti is required", 400);
+        }
+        const maxCalls = typeof body.max_calls === "number" ? body.max_calls : undefined;
+        const stub = env.BROKER_COORDINATOR.getByName("realm:default");
+        return jsonResponse(await stub.consumeLicenseBudget(body.license_jti, maxCalls));
+      }
+
+      // Checkpoint helper: check txn / parent A2A revocation
+      if (request.method === "POST" && pathname === "/api/checkpoint/check-revoked") {
+        const body = await parseJsonOrFormBody(request);
+        const stub = env.BROKER_COORDINATOR.getByName("realm:default");
+        const txnRev =
+          typeof body.txn === "string"
+            ? await stub.isTxnRevoked(body.txn)
+            : { revoked: false };
+        let parentRevoked = false;
+        if (!txnRev.revoked && typeof body.a2a_parent_jti === "string") {
+          const intro = await stub.introspectToken(body.a2a_parent_jti);
+          parentRevoked = intro.revoked;
+        }
+        return jsonResponse({ revoked: txnRev.revoked || parentRevoked, reason: txnRev.reason });
+      }
+
       // Root Grant Issuance (for Orchestrator initiation)
       if (request.method === "POST" && pathname === "/oauth/root-grant") {
         const body = await parseJsonOrFormBody(request);
@@ -569,13 +753,18 @@ export default {
         return jsonResponse(res);
       }
 
-      // Peer audit event reporting (authenticated by peer DPoP or internal enrolled agent)
+      // Peer & Checkpoint audit event reporting
       if (request.method === "POST" && pathname === "/api/audit/peer-event") {
         const body = await parseJsonOrFormBody(request);
+        const explicitType =
+          body.event_type === "checkpoint_allow" || body.event_type === "checkpoint_deny"
+            ? body.event_type
+            : body.decision === "allow"
+              ? "peer_call_allowed"
+              : "peer_call_denied";
         const record = await appendAuditEvent(env, {
           ts: new Date().toISOString(),
-          event_type:
-            body.decision === "allow" ? "peer_call_allowed" : "peer_call_denied",
+          event_type: explicitType,
           decision: body.decision === "allow" ? "allow" : "deny",
           code: typeof body.code === "string" ? body.code : "unknown",
           txn: typeof body.txn === "string" ? body.txn : "unknown",
@@ -627,6 +816,31 @@ export default {
           })
         );
 
+        const peerFetch = getBrokerOutboundFetch(env);
+        const cpOrigin = env.CHECKPOINT_ORIGIN.replace(/\/+$/, "");
+        let checkpointInfo: Record<string, unknown> = {
+          name: "Tool Checkpoint (agent-license)",
+          origin: cpOrigin,
+          online: false,
+        };
+        try {
+          const [cpHealth, cpAuthZen] = await Promise.all([
+            peerFetch(`${cpOrigin}/health`),
+            peerFetch(`${cpOrigin}/.well-known/authzen-configuration`),
+          ]);
+          if (cpHealth.ok) {
+            checkpointInfo = {
+              name: "Tool Checkpoint (agent-license)",
+              origin: cpOrigin,
+              online: true,
+              health: await cpHealth.json(),
+              authzen_configuration: cpAuthZen.ok ? await cpAuthZen.json() : null,
+            };
+          }
+        } catch {
+          // leave online: false
+        }
+
         return jsonResponse({
           broker: {
             origin: env.BROKER_ORIGIN.replace(/\/+$/, ""),
@@ -636,6 +850,7 @@ export default {
             supported_algs: SUPPORTED_ALGS,
             stats,
           },
+          checkpoint: checkpointInfo,
           trust_domains: state.domains,
           agents: discoveredAgents,
           policies: state.policies,
@@ -657,17 +872,22 @@ export default {
         return jsonResponse(await verifyStoredAuditLog(env));
       }
 
-      // Live 3-Hop Delegation Chain Trigger
+      // Live 3-Hop Delegation Chain + Terminal agent-license Checkpoint Trigger
       if (request.method === "POST" && pathname === "/api/demo/run-chain") {
         const body = await parseJsonOrFormBody(request);
         const dpopMode: DpopHeaderMode =
           body.dpop_mode === "kid_jku" ? "kid_jku" : "inline_jwk";
         const alg: SupportedAlg = isSupportedAlg(body.alg) ? body.alg : "MLDSA65-Ed25519";
+        const mandateType =
+          body.mandate_type === "direct_request" || body.mandate_type === "agent_initiated"
+            ? body.mandate_type
+            : "user_goal";
         const result = await runLiveThreeHopChain(env, {
           sub: typeof body.sub === "string" ? body.sub : "user:alice",
           task: typeof body.task === "string" ? body.task : undefined,
           dpopMode,
           alg,
+          mandateType,
         });
         return jsonResponse(result, result.ok ? 200 : 403);
       }
@@ -677,7 +897,7 @@ export default {
         return jsonResponse(await runCryptoAgilityBenchmark(env));
       }
 
-      // Live 7-Scenario Attack Lab
+      // Live 9-Scenario Attack Lab (7 A2A + 2 agent-license Mandate attacks)
       if (request.method === "POST" && pathname === "/api/lab/attack") {
         const body = await parseJsonOrFormBody(request);
         const scenario = body.scenario as AttackScenarioId;
@@ -689,6 +909,8 @@ export default {
           "delegation_cycle",
           "mid_chain_revocation",
           "pq_strip_and_downgrade",
+          "mandate_basis_mismatch",
+          "agent_initiated_write_and_budget",
         ];
         if (!valid.includes(scenario)) {
           throw new BrokerError(

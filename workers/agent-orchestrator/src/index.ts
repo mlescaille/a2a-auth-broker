@@ -185,9 +185,14 @@ export default {
           task?: string;
           dpop_mode?: DpopHeaderMode;
           alg?: SupportedAlg;
+          mandate_type?: string;
         };
         const dpopMode: DpopHeaderMode = body.dpop_mode === "kid_jku" ? "kid_jku" : "inline_jwk";
         const alg: SupportedAlg = isSupportedAlg(body.alg) ? body.alg : "MLDSA65-Ed25519";
+        const mandateType =
+          body.mandate_type === "direct_request" || body.mandate_type === "agent_initiated"
+            ? body.mandate_type
+            : "user_goal";
 
         // Hop 1 Exchange: Orchestrator -> Broker (narrowed to docs.read + report.summarize for Partner Researcher)
         const exch = await exchangeAtBroker({
@@ -236,6 +241,7 @@ export default {
             task: body.task ?? "Summarize Q4 risk disclosures",
             dpop_mode: dpopMode,
             alg,
+            mandate_type: mandateType,
           }),
         });
 

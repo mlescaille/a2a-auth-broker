@@ -9,3 +9,4 @@ export * from "./statuslist.js";
 export * from "./audit.js";
 export * from "./agent-card.js";
 export * from "./peer.js";
+export * from "./agent-license.js";

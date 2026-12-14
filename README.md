@@ -44,6 +44,7 @@ Every engineering decision and trade-off is documented under [`docs/adr/`](docs/
 - [ADR-006: Declarative TypeScript Policy Engine + Hard Graph Invariants](docs/adr/006-declarative-policy-engine-and-graph-invariants.md)
 - [ADR-007: Durable Object Replay Cache, Cascade Revocation & Token Status Lists](docs/adr/007-durable-object-replay-revocation-and-status-lists.md)
 - [ADR-008: 4-Worker Deployment Topology & Hash-Chained D1 Audit Log](docs/adr/008-multi-worker-topology-and-hash-chained-audit-log.md)
+- [ADR-009: Composing A2A Token Exchange with Terminal `agent-license` Mandate Checkpoints](docs/adr/009-agent-license-terminal-checkpoint-composition.md)
 
 ---
 
@@ -69,6 +70,7 @@ npm run deploy:all
 - **Orchestrator (`acme.internal`):** https://a2a-agent-orchestrator.thebes-labs.workers.dev/.well-known/agent-card.json
 - **Partner Researcher (`partner-research.external`):** https://a2a-agent-researcher.thebes-labs.workers.dev/.well-known/agent-card.json
 - **Executor (`acme.internal`):** https://a2a-agent-executor.thebes-labs.workers.dev/.well-known/agent-card.json
+- **Tool Checkpoint (`agent-license/v1+pq` + OpenID AuthZEN 1.0):** https://a2a-tool-checkpoint.thebes-labs.workers.dev/.well-known/authzen-configuration
 
 #### Core Broker Endpoints
 - OAuth Discovery: `GET https://a2a-broker.thebes-labs.workers.dev/.well-known/openid-configuration`

@@ -47,7 +47,7 @@
             Audit Log
           </button>
           <button class="tab-pill" data-tab="adrs" role="tab" aria-selected="false">
-            ADRs (8)
+            ADRs (9)
           </button>
         </nav>
 
@@ -71,7 +71,7 @@
           <div>
             <h1 class="page-title">Inter-Agent Auth Broker</h1>
             <p class="page-lead">
-              Real-time tracing, sender-constrained hybrid PQ token exchange, and atomic cascade revocation across 4 isolated Cloudflare Workers.
+              Real-time tracing, sender-constrained hybrid PQ token exchange, atomic cascade revocation, and external <code>agent-license</code> tool checkpoints across 5 isolated Cloudflare Workers.
             </p>
           </div>
           <div class="meta-badges">
@@ -116,24 +116,32 @@
                   <option value="kid_jku">kid_jku JWKS-referenced (10.7 KB combined)</option>
                 </select>
               </label>
+              <label class="field">
+                <span>Terminal Mandate (agent-license)</span>
+                <select id="select-mandate" class="text-input">
+                  <option value="user_goal" selected>user_goal (goal + scoped actions)</option>
+                  <option value="direct_request">direct_request (exact 1:1 action/location)</option>
+                  <option value="agent_initiated">agent_initiated (read-only ceiling)</option>
+                </select>
+              </label>
             </div>
             <div class="toolbar-actions">
-              <button class="btn-primary" id="btn-run-chain">Run Live 3-Hop Chain</button>
+              <button class="btn-primary" id="btn-run-chain">Run Live End-to-End Chain</button>
             </div>
           </div>
 
           <div class="flow-breadcrumb">
             <code>User</code>
             <span class="arrow">&rarr;</span>
-            <code>Orchestrator (acme.internal)</code>
+            <code>Orchestrator</code>
             <span class="arrow">&rarr;</span>
-            <code>Broker RFC 8693</code>
+            <code>Partner Researcher (Status List)</code>
             <span class="arrow">&rarr;</span>
-            <code>Partner Researcher (external &middot; Status List)</code>
+            <code>Executor (Introspect)</code>
             <span class="arrow">&rarr;</span>
-            <code>Broker RFC 8693</code>
+            <code>Broker /v1/licenses/bridge</code>
             <span class="arrow">&rarr;</span>
-            <code>Executor (acme.internal &middot; Introspect)</code>
+            <code>Tool Checkpoint (agent-license + AuthZEN)</code>
           </div>
 
           <div id="chain-output" class="console-body">
@@ -149,9 +157,9 @@
         <div class="section-head">
           <div>
             <div class="eyebrow">SYSTEM ARCHITECTURE &amp; TRUST BOUNDARIES</div>
-            <h2 class="section-title">4-Worker Post-Quantum A2A Topology</h2>
+            <h2 class="section-title">5-Worker Post-Quantum A2A + agent-license Topology</h2>
             <p class="section-desc">
-              Step through the 8-stage RFC 8693 + RFC 9449 DPoP protocol flow across separate Cloudflare Worker isolates, internal vs. external trust domains, Durable Object coordination, and D1 hash-chained storage.
+              Step through the 10-stage RFC 8693 + RFC 9449 DPoP + <code>agent-license</code> Checkpoint protocol flow across 5 isolated Cloudflare Workers, internal vs. external trust domains, Durable Object coordination, and D1 hash-chained storage.
             </p>
           </div>
           <div class="btn-group">
@@ -164,7 +172,7 @@
           <div id="arch-step-pills" class="arch-step-pills" role="tablist" aria-label="Protocol steps"></div>
 
           <div class="arch-svg-wrap">
-            <svg id="arch-svg" viewBox="0 0 1120 500" width="100%" role="img" aria-label="a2a-auth-broker 4-Worker post-quantum architecture diagram">
+            <svg id="arch-svg" viewBox="0 0 1120 600" width="100%" role="img" aria-label="a2a-auth-broker 5-Worker post-quantum architecture diagram with agent-license checkpoint">
               <defs>
                 <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 1 1 L 9 5 L 1 9 z" fill="#3e3e44" />
@@ -178,13 +186,17 @@
               </defs>
 
               <!-- Trust Domain Boundary: acme.internal -->
-              <rect x="20" y="20" width="695" height="460" rx="14" fill="#08090a" stroke="#23252a" stroke-dasharray="5 5" />
+              <rect x="20" y="20" width="695" height="560" rx="14" fill="#08090a" stroke="#23252a" stroke-dasharray="5 5" />
               <text x="38" y="44" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="0.6">TRUST DOMAIN: acme.internal (INTERNAL · hybrid_pq · writes allowed)</text>
 
               <!-- Trust Domain Boundary: partner-research.external -->
-              <rect x="740" y="20" width="360" height="460" rx="14" fill="#08090a" stroke="#34343a" stroke-dasharray="5 5" />
+              <rect x="740" y="20" width="360" height="445" rx="14" fill="#08090a" stroke="#34343a" stroke-dasharray="5 5" />
               <text x="758" y="44" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="0.6">TRUST DOMAIN: partner-research.external</text>
               <text x="758" y="60" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">(EXTERNAL PARTNER · hybrid_pq · read/summarize only)</text>
+
+              <!-- Terminal Tool Boundary: agent-license Checkpoint -->
+              <rect x="740" y="478" width="360" height="102" rx="14" fill="#08090a" stroke="#5e6ad2" stroke-dasharray="4 4" />
+              <text x="758" y="498" fill="#828fff" font-family="JetBrains Mono, monospace" font-size="10.5" letter-spacing="0.5">TERMINAL TOOL BOUNDARY (agent-license/v1+pq)</text>
 
               <!-- NODE: User / Console -->
               <g class="arch-node" data-node="user">
@@ -198,9 +210,9 @@
               <g class="arch-node" data-node="broker">
                 <rect x="282" y="76" width="408" height="114" rx="12" fill="#141516" stroke="#34343a" />
                 <circle cx="300" cy="99" r="4" fill="#5e6ad2" />
-                <text x="312" y="103" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="14" font-weight="600">a2a-broker (Authority Worker)</text>
-                <text x="300" y="123" fill="#d0d6e0" font-family="JetBrains Mono, monospace" font-size="11">POST /oauth/token (RFC 8693) · /revoke · /introspect</text>
-                <text x="300" y="141" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Two-Stage Policy + Hard Graph Invariants · GET /statuslist</text>
+                <text x="312" y="103" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="14" font-weight="600">a2a-broker (Authority + License Bridge)</text>
+                <text x="300" y="123" fill="#d0d6e0" font-family="JetBrains Mono, monospace" font-size="11">POST /oauth/token · /v1/licenses/bridge · /revoke</text>
+                <text x="300" y="141" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Two-Stage Policy + Hard Graph Invariants · /statuslist</text>
                 <text x="300" y="160" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="10.5">Isolated 164 B FIPS 204 PQH-SEED (MLDSA65-Ed25519)</text>
                 <text x="300" y="177" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">a2a-broker.thebes-labs.workers.dev</text>
               </g>
@@ -210,8 +222,8 @@
                 <rect x="282" y="216" width="194" height="84" rx="10" fill="#0f1011" stroke="#23252a" />
                 <text x="298" y="240" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="13" font-weight="600">BrokerCoordinatorDO</text>
                 <text x="298" y="259" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">SQLite Linearizable State</text>
-                <text x="298" y="276" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">Atomic DPoP jti · txn revoke</text>
-                <text x="298" y="290" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">Status idx · Audit seq</text>
+                <text x="298" y="276" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">DPoP/jus jti · txn revoke</text>
+                <text x="298" y="290" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="10">License budgets · Audit seq</text>
               </g>
 
               <!-- NODE: D1 Database -->
@@ -239,8 +251,8 @@
                 <circle cx="398" cy="371" r="4" fill="#27a644" />
                 <text x="410" y="375" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="14" font-weight="600">a2a-agent-executor (High-Priv)</text>
                 <text x="398" y="395" fill="#d0d6e0" font-family="JetBrains Mono, monospace" font-size="10.5">spiffe://acme.internal/agent/executor</text>
-                <text x="398" y="413" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Sync /oauth/introspect (0ms revoke window)</text>
-                <text x="398" y="432" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="10">164 B PQH-SEED · hybrid_pq strictly enforced</text>
+                <text x="398" y="413" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10.5">Sync /introspect · Bridges to agent-license</text>
+                <text x="398" y="432" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="10">Signs per-call Agent-Justification (MLDSA65)</text>
               </g>
 
               <!-- NODE: Partner Researcher Worker -->
@@ -254,42 +266,58 @@
                 <text x="782" y="314" fill="#7a7fad" font-family="JetBrains Mono, monospace" font-size="10">164 B PQH-SEED · /.well-known/jwks.json</text>
               </g>
 
-              <!-- EDGES (highlighted dynamically per active step) -->
-              <!-- Step 1: User -> Broker (Root Grant) & User -> Orchestrator -->
+              <!-- NODE: 5th Worker — Tool Checkpoint (agent-license) -->
+              <g class="arch-node" data-node="checkpoint">
+                <rect x="764" y="508" width="312" height="60" rx="10" fill="#141516" stroke="#5e6ad2" />
+                <circle cx="782" cy="529" r="4" fill="#5e6ad2" />
+                <text x="794" y="533" fill="#f7f8f8" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">a2a-tool-checkpoint (5th Worker)</text>
+                <text x="782" y="553" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">POST /v1/invoke · AuthZEN 1.0 · Budgets &amp; Mandates</text>
+              </g>
+
+              <!-- EDGES -->
+              <!-- Step 1: User -> Broker & Orchestrator -->
               <path class="arch-edge" data-step="1" d="M 218 112 L 280 112" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
               <path class="arch-edge" data-step="1" d="M 110 158 L 110 346" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
               <text class="arch-edge-label" data-step="1" x="226" y="104" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">1. root</text>
 
-              <!-- Step 2: Orchestrator <-> Broker RFC 8693 Exchange (Hop 1) -->
+              <!-- Step 2: Orchestrator -> Broker RFC 8693 (Hop 1) -->
               <path class="arch-edge" data-step="2" d="M 192 348 L 192 146 L 280 146" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
               <text class="arch-edge-label" data-step="2" x="122" y="254" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">2. RFC 8693</text>
               <text class="arch-edge-label" data-step="2" x="122" y="268" fill="#62666d" font-family="JetBrains Mono, monospace" font-size="9.5">aud=researcher</text>
 
-              <!-- Step 3: Orchestrator -> Partner Researcher (Hop 1 A2A + PQ DPoP) -->
-              <path class="arch-edge" data-step="3" d="M 332 454 L 332 470 L 920 470 L 920 336" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
-              <text class="arch-edge-label" data-step="3" x="752" y="462" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">3. A2A Call + MLDSA65-Ed25519 DPoP</text>
+              <!-- Step 3: Orchestrator -> Partner Researcher -->
+              <path class="arch-edge" data-step="3" d="M 332 454 L 332 468 L 920 468 L 920 336" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="3" x="752" y="458" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">3. A2A Call + MLDSA65-Ed25519 DPoP</text>
 
-              <!-- Step 4: Partner Researcher -> Broker /statuslist + DO replay check -->
+              <!-- Step 4: Partner Researcher -> Broker /statuslist -->
               <path class="arch-edge" data-step="4" d="M 860 210 L 860 112 L 692 112" stroke="#3e3e44" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-muted)" />
               <text class="arch-edge-label" data-step="4" x="752" y="104" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">4. /statuslist + DO jti</text>
 
-              <!-- Step 5: Partner Researcher -> Broker RFC 8693 Exchange (Hop 2) -->
+              <!-- Step 5: Partner Researcher -> Broker RFC 8693 (Hop 2) -->
               <path class="arch-edge" data-step="5" d="M 810 210 L 810 152 L 692 152" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
               <text class="arch-edge-label" data-step="5" x="752" y="144" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">5. RFC 8693 (aud=exec)</text>
 
-              <!-- Step 6: Partner Researcher -> Executor (Hop 2 A2A + PQ DPoP) -->
+              <!-- Step 6: Partner Researcher -> Executor -->
               <path class="arch-edge" data-step="6" d="M 764 310 L 728 310 L 728 400 L 692 400" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
               <text class="arch-edge-label" data-step="6" x="752" y="388" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">6. Hop 2 A2A + DPoP</text>
 
-              <!-- Step 7: Executor -> Broker /oauth/introspect -> BrokerCoordinatorDO -->
+              <!-- Step 7: Executor -> Broker /oauth/introspect -> DO -->
               <path class="arch-edge" data-step="7" d="M 442 348 L 442 302" stroke="#3e3e44" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-muted)" />
               <path class="arch-edge" data-step="7" d="M 380 190 L 380 214" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
               <text class="arch-edge-label" data-step="7" x="348" y="328" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">7. Sync /introspect</text>
 
-              <!-- Step 8: Broker -> DO audit slot -> D1 Hash Chain + PQ Checkpoint -->
+              <!-- Step 8: Broker -> DO audit slot -> D1 -->
               <path class="arch-edge" data-step="8" d="M 476 258 L 494 258" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
               <path class="arch-edge" data-step="8" d="M 592 190 L 592 214" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
               <text class="arch-edge-label" data-step="8" x="598" y="206" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">8. D1 + PQ cp</text>
+
+              <!-- Step 9: Executor -> Broker POST /v1/licenses/bridge -->
+              <path class="arch-edge" data-step="9" d="M 535 348 L 535 322 L 245 322 L 245 174 L 280 174" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="9" x="252" y="316" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">9. /v1/licenses/bridge</text>
+
+              <!-- Step 10: Executor -> a2a-tool-checkpoint POST /v1/invoke -->
+              <path class="arch-edge" data-step="10" d="M 535 454 L 535 538 L 762 538" stroke="#3e3e44" stroke-width="1.5" fill="none" marker-end="url(#arr-muted)" />
+              <text class="arch-edge-label" data-step="10" x="546" y="528" fill="#8a8f98" font-family="JetBrains Mono, monospace" font-size="10">10. Agent-License + Justification</text>
             </svg>
           </div>
 
@@ -330,12 +358,12 @@
         <div class="section-head">
           <div>
             <div class="eyebrow">ADVERSARIAL VERIFICATION</div>
-            <h2 class="section-title">7-Scenario Live Attack Lab</h2>
+            <h2 class="section-title">9-Scenario Live Attack Lab</h2>
             <p class="section-desc">
-              Fires real malicious requests across the deployed Workers to verify fail-closed cryptographic, policy, and Durable Object defenses.
+              Fires 7 inter-agent (A2A) attacks + 2 terminal <code>agent-license</code> mandate attacks across all 5 deployed Workers to verify fail-closed cryptographic, policy, and Durable Object defenses.
             </p>
           </div>
-          <button class="btn-primary" id="btn-run-all-attacks">Run All 7 Live Attacks</button>
+          <button class="btn-primary" id="btn-run-all-attacks">Run All 9 Live Attacks</button>
         </div>
         <div id="attacks-grid" class="attacks-grid"></div>
       </section>
@@ -383,7 +411,7 @@
         <div class="section-head">
           <div>
             <div class="eyebrow">ARCHITECTURE DOCUMENTATION</div>
-            <h2 class="section-title">Architectural Decision Records (001 &ndash; 008)</h2>
+            <h2 class="section-title">Architectural Decision Records (001 &ndash; 009)</h2>
             <p class="section-desc">
               Compiled directly from <code>docs/adr/*.md</code>, including real Cloudflare Workers deployment findings (FIPS 204 164 B seed form and Service Bindings transport).
             </p>

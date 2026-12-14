@@ -1,0 +1,22 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "a2a-tool-checkpoint",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-04",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "services": [
+    { "binding": "BROKER_SVC", "service": "a2a-broker" },
+    { "binding": "EXECUTOR_SVC", "service": "a2a-agent-executor" }
+  ],
+  "vars": {
+    "CHECKPOINT_ORIGIN": "https://a2a-tool-checkpoint.thebes-labs.workers.dev",
+    "BROKER_ORIGIN": "https://a2a-broker.thebes-labs.workers.dev",
+    "EXECUTOR_ID": "spiffe://acme.internal/agent/executor",
+    "EXECUTOR_ORIGIN": "https://a2a-agent-executor.thebes-labs.workers.dev"
+  }
+}

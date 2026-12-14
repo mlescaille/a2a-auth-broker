@@ -7,10 +7,12 @@ export interface BrokerEnv {
   ORCHESTRATOR_SVC?: Fetcher;
   RESEARCHER_SVC?: Fetcher;
   EXECUTOR_SVC?: Fetcher;
+  CHECKPOINT_SVC?: Fetcher;
   BROKER_ORIGIN: string;
   ORCHESTRATOR_ORIGIN: string;
   RESEARCHER_ORIGIN: string;
   EXECUTOR_ORIGIN: string;
+  CHECKPOINT_ORIGIN: string;
   BROKER_PRIVATE_KEY_JSON?: string;
   ALLOW_DEV_EPHEMERAL_KEY?: string;
 }

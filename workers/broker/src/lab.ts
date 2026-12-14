@@ -29,7 +29,9 @@ export type AttackScenarioId =
   | "scope_widening_external_write"
   | "delegation_cycle"
   | "mid_chain_revocation"
-  | "pq_strip_and_downgrade";
+  | "pq_strip_and_downgrade"
+  | "mandate_basis_mismatch"
+  | "agent_initiated_write_and_budget";
 
 export async function mintRootGrantForOrchestrator(
   env: BrokerEnv,
@@ -139,11 +141,13 @@ export async function runLiveThreeHopChain(
     task?: string;
     dpopMode?: DpopHeaderMode;
     alg?: SupportedAlg;
+    mandateType?: "user_goal" | "direct_request" | "agent_initiated";
   }
 ): Promise<Record<string, unknown>> {
   const t0 = Date.now();
   const dpopMode: DpopHeaderMode = options.dpopMode ?? "inline_jwk";
   const alg: SupportedAlg = options.alg ?? "MLDSA65-Ed25519";
+  const mandateType = options.mandateType ?? "user_goal";
 
   const root = await mintRootGrantForOrchestrator(env, {
     sub: options.sub ?? "user:alice",
@@ -159,6 +163,7 @@ export async function runLiveThreeHopChain(
       task: options.task ?? "Summarize Q4 financial risk disclosures for user:alice",
       dpop_mode: dpopMode,
       alg,
+      mandate_type: mandateType,
     }),
   });
 
@@ -171,6 +176,7 @@ export async function runLiveThreeHopChain(
     total_duration_ms: Date.now() - t0,
     alg,
     dpop_mode: dpopMode,
+    mandate_type: mandateType,
     txn: root.claims.txn,
     root_grant: {
       jti: root.claims.jti,
@@ -481,6 +487,58 @@ export async function runLiveAttackScenario(
       revoked_status_indices: revokeResult.revoked_indices,
       status_list_bit_confirmed_revoked: statusBitRevoked,
       executor_response: execBody,
+    };
+  }
+
+  if (scenario === "mandate_basis_mismatch") {
+    const root = await mintRootGrantForOrchestrator(env, { sub: "user:alice" });
+    const prepResp = await peerFetch(`${orchOrigin}/a2a/attack/prepare-revocation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ root_token: root.token }),
+    });
+    const prep = (await prepResp.json()) as { hop2_token: string };
+
+    const resp = await peerFetch(`${execOrigin}/a2a/attack/mandate-basis-mismatch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hop2_token: prep.hop2_token }),
+    });
+    const data = (await resp.json()) as Record<string, unknown>;
+    return {
+      scenario,
+      title: "agent-license Mandate Basis Mismatch (user_goal vs user_request)",
+      blocked: data.blocked === true,
+      duration_ms: Date.now() - t0,
+      txn: root.claims.txn,
+      expected_code: "justification_mismatch",
+      ...data,
+    };
+  }
+
+  if (scenario === "agent_initiated_write_and_budget") {
+    const root = await mintRootGrantForOrchestrator(env, { sub: "user:alice" });
+    const prepResp = await peerFetch(`${orchOrigin}/a2a/attack/prepare-revocation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ root_token: root.token }),
+    });
+    const prep = (await prepResp.json()) as { hop2_token: string };
+
+    const resp = await peerFetch(`${execOrigin}/a2a/attack/agent-initiated-write-budget`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hop2_token: prep.hop2_token }),
+    });
+    const data = (await resp.json()) as Record<string, unknown>;
+    return {
+      scenario,
+      title: "agent-license Write Ceiling (forbid-agent-initiated-writes) + Atomic Budget Exhaustion",
+      blocked: data.blocked === true,
+      duration_ms: Date.now() - t0,
+      txn: root.claims.txn,
+      expected_code: "policy_deny + budget_exceeded",
+      ...data,
     };
   }
 

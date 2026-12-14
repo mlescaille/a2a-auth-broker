@@ -15,7 +15,10 @@ export type AuditEventType =
   | "txn_revoked"
   | "jti_revoked"
   | "attack_blocked"
-  | "discovery_refresh";
+  | "discovery_refresh"
+  | "license_bridged"
+  | "checkpoint_allow"
+  | "checkpoint_deny";
 
 export interface AuditEventPayload {
   seq: number;

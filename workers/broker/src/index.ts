@@ -79,7 +79,16 @@ async function parseJsonOrFormBody(request: Request): Promise<Record<string, unk
   }
   const text = await request.text();
   if (!text.trim()) return {};
-  return JSON.parse(text) as Record<string, unknown>;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new BrokerError("invalid_request", "Malformed JSON request body", 400);
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new BrokerError("invalid_request", "Request body must be a JSON object", 400);
+  }
+  return parsed as Record<string, unknown>;
 }
 
 async function handleTokenExchange(request: Request, env: BrokerEnv): Promise<Response> {
@@ -864,7 +873,8 @@ export default {
 
       // Audit Log List & Cryptographic Chain Verifier
       if (request.method === "GET" && pathname === "/api/audit") {
-        const limit = Number.parseInt(url.searchParams.get("limit") ?? "50", 10);
+        const rawLimit = Number.parseInt(url.searchParams.get("limit") ?? "50", 10);
+        const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, rawLimit)) : 50;
         return jsonResponse(await listAuditEvents(env, limit));
       }
 

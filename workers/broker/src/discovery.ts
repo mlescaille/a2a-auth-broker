@@ -11,6 +11,24 @@ import {
 import type { BrokerEnv } from "./types.js";
 
 const CACHE_TTL_MS = 60_000;
+const DISCOVERY_TIMEOUT_MS = 5_000;
+
+async function fetchWithTimeout(
+  fetcher: typeof fetch,
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = DISCOVERY_TIMEOUT_MS
+): Promise<Response | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetcher(url, { ...init, signal: controller.signal });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function getBrokerOutboundFetch(env: BrokerEnv): typeof fetch {
   return createServiceRoutedFetch([
@@ -61,12 +79,12 @@ export async function discoverEnrolledAgent(
   const origin = agent.origin.replace(/\/+$/, "");
   const peerFetch = getBrokerOutboundFetch(env);
   const [cardRes, jwksRes] = await Promise.all([
-    peerFetch(`${origin}/.well-known/agent-card.json`, {
+    fetchWithTimeout(peerFetch, `${origin}/.well-known/agent-card.json`, {
       headers: { Accept: "application/json" },
-    }).catch(() => null),
-    peerFetch(`${origin}/.well-known/jwks.json`, {
+    }),
+    fetchWithTimeout(peerFetch, `${origin}/.well-known/jwks.json`, {
       headers: { Accept: "application/json" },
-    }).catch(() => null),
+    }),
   ]);
 
   if (!jwksRes || !jwksRes.ok) {
@@ -87,7 +105,25 @@ export async function discoverEnrolledAgent(
     );
   }
 
-  const rawJwks = (await jwksRes.json()) as { keys?: unknown[] };
+  let rawJwks: { keys?: unknown[] };
+  try {
+    rawJwks = (await jwksRes.json()) as { keys?: unknown[] };
+  } catch {
+    if (agent.cachedJwksJson) {
+      return {
+        agent,
+        card: agent.cachedCardJson ? (JSON.parse(agent.cachedCardJson) as AgentCard) : null,
+        jwks: JSON.parse(agent.cachedJwksJson) as JwksDocument,
+        fromCache: true,
+        discoveredAt: agent.discoveredAt ?? new Date().toISOString(),
+      };
+    }
+    throw new BrokerError(
+      "discovery_failed",
+      `Agent ${agent.name} returned malformed JWKS JSON`,
+      502
+    );
+  }
   const keys: PublicJwk[] = [];
   for (const k of rawJwks.keys ?? []) {
     const validated = validatePublicJwkShape(k);

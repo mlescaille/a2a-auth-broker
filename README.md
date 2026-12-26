@@ -5,7 +5,7 @@
 - **Live Web Console (no setup):** https://a2a-broker.thebes-labs.workers.dev/
 - **Write-up:** https://www.mlescaille.com/writing/a2a-auth-broker/
 - **Architecture Decision Records (9 ADRs):** [docs/adr/README.md](docs/adr/README.md)
-- **Companion Tool-Mandate Prototype:** [mlescaille/agent-town](https://github.com/mlescaille/agent-town)
+- **Companion Tool-Checkpoint Prototype:** [mlescaille/agent-town](https://github.com/mlescaille/agent-town)
 
 ![a2a-auth-broker console verifying a live 3-hop hybrid post-quantum delegation chain](docs/screenshot.png)
 
@@ -16,7 +16,7 @@
 1. Open the live console at https://a2a-broker.thebes-labs.workers.dev/.
 2. Confirm the **5/5 Workers Online** topology across `a2a-broker`, `Orchestrator`, `Partner Researcher`, `Executor`, and `Tool Checkpoint`.
 3. Click **Run Live End-to-End Chain** to execute a real 3-hop `MLDSA65-Ed25519` delegation flow across internal and external trust domains, inspect decoded RFC 8693 `act` chains and header byte budgets (~14.2 KB combined), and test the live **Revoke txn** cascade kill switch.
-4. Switch to the **Attack Lab** tab and run all **9 live attacks** (confused deputy, stolen token + rogue key, atomic DPoP replay, scope widening, delegation cycle, mid-chain revocation, PQ strip/downgrade, mandate basis lie, and `agent_initiated` write/budget abuse).
+4. Switch to the **Attack Lab** tab and run all **9 live attacks** (confused deputy, stolen token + rogue key, atomic DPoP replay, scope widening, delegation cycle, mid-chain revocation, PQ strip/downgrade, authority-basis lie, and `agent_initiated` write/budget abuse).
 5. Open **Audit Log** and click **Verify Chain** to replay the SHA-256 hash chain and verify the hybrid post-quantum checkpoint signature.
 
 ---
@@ -44,7 +44,7 @@ flowchart LR
 - **Per-Hop Audience Scoping & Monotonic Attenuation:** Every hop exchanges its token at `POST /oauth/token` (RFC 8693), binding `aud` to one peer, chaining `act`, preserving `txn`, and enforcing strict subset scopes, expiry ceiling, max depth, and zero cycles (`ADR-002`, `ADR-006`).
 - **Sender-Constraining (RFC 9449 DPoP):** Tokens bind `cnf.jkt` to the caller's public key thumbprint; each call carries a single-use `DPoP` proof (`htm`, `htu`, `ath`, `jti`) checked atomically in `BrokerCoordinatorDO` (`ADR-004`, `ADR-007`).
 - **Tiered Revocation + Cascade `txn` Kill Switch:** `Partner Researcher` checks revocation locally via the signed OAuth Token Status List (`GET /statuslist`), while privileged `Executor` calls `POST /oauth/introspect` synchronously (`ADR-007`).
-- **External Terminal Checkpoint (`a2a-tool-checkpoint`):** The 5th Worker verifies `agent-license+jwt`, `agent-justification+jwt`, atomic DO call budgets, and OpenID AuthZEN 1.0 mandate policy strictly outside the calling agent (`ADR-009`).
+- **External Terminal Checkpoint (`a2a-tool-checkpoint`):** The 5th Worker verifies `agent-license+jwt`, `agent-justification+jwt`, atomic DO call budgets, and OpenID AuthZEN 1.0 license policy strictly outside the calling agent (`ADR-009`).
 - **Tamper-Evident Hash-Chained Audit Log:** Sequenced atomically in `BrokerCoordinatorDO`, persisted to D1 with `MLDSA65-Ed25519`-signed checkpoints, and verifiable live via `GET /api/audit/verify` (`ADR-008`).
 
 ---
@@ -73,7 +73,7 @@ flowchart LR
 
 Every design decision is documented under [`docs/adr/`](docs/adr/README.md) and readable inside the live Web Console:
 
-- [ADR-001: Dedicated A2A Auth Broker vs. Agent-to-Tool Mandate Checkpoints](docs/adr/001-dedicated-a2a-auth-broker.md)
+- [ADR-001: Dedicated A2A Auth Broker vs. Agent-to-Tool Checkpoints](docs/adr/001-dedicated-a2a-auth-broker.md)
 - [ADR-002: RFC 8693 Token Exchange & Per-Hop Audience Scoping](docs/adr/002-rfc8693-token-exchange-and-audience-scoping.md)
 - [ADR-003: Hybrid Post-Quantum Signatures by Default (`MLDSA65-Ed25519`)](docs/adr/003-hybrid-post-quantum-mldsa65-ed25519.md)
 - [ADR-004: Sender-Constraining via RFC 9449 DPoP](docs/adr/004-sender-constraining-rfc9449-dpop.md)
@@ -81,7 +81,7 @@ Every design decision is documented under [`docs/adr/`](docs/adr/README.md) and 
 - [ADR-006: Declarative TypeScript Policy Engine + Hard Graph Invariants](docs/adr/006-declarative-policy-engine-and-graph-invariants.md)
 - [ADR-007: Durable Object Replay Cache, Cascade Revocation & Token Status Lists](docs/adr/007-durable-object-replay-revocation-and-status-lists.md)
 - [ADR-008: Multi-Worker Deployment Topology & Hash-Chained D1 Audit Log](docs/adr/008-multi-worker-topology-and-hash-chained-audit-log.md)
-- [ADR-009: Composing A2A Token Exchange with Terminal `agent-license` Mandate Checkpoints](docs/adr/009-agent-license-terminal-checkpoint-composition.md)
+- [ADR-009: Composing A2A Token Exchange with Terminal `agent-license` Checkpoints](docs/adr/009-agent-license-terminal-checkpoint-composition.md)
 
 ---
 

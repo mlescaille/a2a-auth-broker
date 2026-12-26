@@ -209,6 +209,30 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+async function fetchJson(url, init = {}, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      throw new Error(`Request to ${url} timed out after ${Math.round(timeoutMs / 1000)}s.`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+  const text = await res.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error(`Unexpected non-JSON response (HTTP ${res.status}) from ${url}.`);
+  }
+  return { res, data };
+}
+
 function renderMarkdown(md) {
   const lines = md.split("\n");
   let html = "";
@@ -304,8 +328,7 @@ async function loadOverview(refresh = false) {
   const pill = document.getElementById("broker-health-pill");
   const grid = document.getElementById("topology-grid");
   try {
-    const res = await fetch(`/api/overview${refresh ? "?refresh=1" : ""}`);
-    const data = await res.json();
+    const { data } = await fetchJson(`/api/overview${refresh ? "?refresh=1" : ""}`);
     const onlineCount = data.agents.filter((a) => a.online).length;
     const cpOnline = data.checkpoint?.online === true;
     const totalOnline = 1 + onlineCount + (cpOnline ? 1 : 0);
@@ -377,10 +400,10 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
   const btn = e.currentTarget;
   const out = document.getElementById("chain-output");
   btn.disabled = true;
-  out.innerHTML = `<div class="empty-state">Executing live 3-hop hybrid post-quantum delegation chain across 4 Cloudflare Workers…</div>`;
+  out.innerHTML = `<div class="empty-state">Executing live 3-hop hybrid post-quantum delegation chain across 5 Cloudflare Workers…</div>`;
 
   try {
-    const res = await fetch("/api/demo/run-chain", {
+    const { data } = await fetchJson("/api/demo/run-chain", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -390,7 +413,6 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
         mandate_type: document.getElementById("select-mandate").value,
       }),
     });
-    const data = await res.json();
 
     if (!data.ok) {
       out.innerHTML = `
@@ -438,15 +460,14 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
       revBtn.addEventListener("click", async () => {
         revBtn.disabled = true;
         const txn = revBtn.dataset.txn;
-        const r = await fetch("/oauth/revoke", {
+        const { data: rData } = await fetchJson("/oauth/revoke", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ txn, reason: "console_operator_kill_switch" }),
         });
-        const rData = await r.json();
         document.getElementById("live-revoke-status").innerHTML = `
           <div class="provenance-line" style="margin-top:8px;">
-            Cascade revoked txn <strong>${escapeHtml(txn)}</strong> &mdash; ${rData.revoked_count} tokens invalidated across delegation tree (status_list indices: [${(rData.revoked_indices || []).join(", ")}]).
+            Cascade revoked txn <strong>${escapeHtml(txn)}</strong>: ${rData.revoked_count} tokens invalidated across delegation tree (status_list indices: [${(rData.revoked_indices || []).join(", ")}]).
           </div>
         `;
         revBtn.textContent = "Revoked";
@@ -511,7 +532,7 @@ function renderCheckpointCard(cp) {
         <div class="metric-cell"><span>Justification Basis</span><strong>${escapeHtml(v.basis || "n/a")}</strong></div>
         <div class="metric-cell"><span>Checkpoint Verify</span><strong>${v.license_verify_ms ?? 0}ms / ${v.justification_verify_ms ?? 0}ms</strong></div>
       </div>
-      <div class="provenance-line">Accepted why: "${escapeHtml(toolRes.why_accepted || "")}" &mdash; ${escapeHtml(toolRes.summary || "")}</div>
+      <div class="provenance-line">Accepted why: "${escapeHtml(toolRes.why_accepted || "")}" (${escapeHtml(toolRes.summary || "")})</div>
       <details>
         <summary>Inspect Decoded agent-license+jwt (urn:agent-license:tool, mandate, act chain, req_hash)</summary>
         <pre>${escapeHtml(JSON.stringify(cp.decoded_license, null, 2))}</pre>
@@ -557,12 +578,11 @@ async function runAttack(id, btn) {
   badge.innerHTML = `<span class="status-dot accent"></span>Running…`;
 
   try {
-    const res = await fetch("/api/lab/attack", {
+    const { data } = await fetchJson("/api/lab/attack", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ scenario: id }),
     });
-    const data = await res.json();
     if (data.blocked) {
       badge.innerHTML = `<span class="status-dot ok"></span>Blocked (${data.duration_ms}ms)`;
       card.classList.add("blocked");
@@ -600,8 +620,7 @@ document.getElementById("btn-run-benchmark").addEventListener("click", async (e)
   btn.disabled = true;
   out.innerHTML = `<div class="empty-state">Measuring live Edge header budgets and signing timings…</div>`;
   try {
-    const res = await fetch("/api/demo/benchmark");
-    const data = await res.json();
+    const { data } = await fetchJson("/api/demo/benchmark");
     out.innerHTML = `
       <div class="console-body">
         <div class="provenance-line">Transport Layer: ${escapeHtml(data.transport_tls)}</div>
@@ -648,8 +667,7 @@ document.getElementById("btn-run-benchmark").addEventListener("click", async (e)
 async function loadAudit() {
   const wrap = document.getElementById("audit-table-wrap");
   try {
-    const res = await fetch("/api/audit?limit=40");
-    const data = await res.json();
+    const { data } = await fetchJson("/api/audit?limit=40");
     if (!data.events.length) {
       wrap.innerHTML = `<div class="empty-state">No audit events recorded yet. Run a delegation chain or attack first.</div>`;
       return;
@@ -700,21 +718,24 @@ document.getElementById("btn-refresh-audit").addEventListener("click", loadAudit
 document.getElementById("btn-verify-audit").addEventListener("click", async () => {
   const banner = document.getElementById("audit-verify-banner");
   banner.innerHTML = `<div class="trace-panel">Replaying full D1 SHA-256 hash chain and verifying MLDSA65-Ed25519 checkpoint…</div>`;
-  const res = await fetch("/api/audit/verify");
-  const report = await res.json();
-  banner.innerHTML = `
-    <div class="trace-panel ok-border">
-      <div class="trace-head">
-        <span class="trace-title">
-          <span class="status-dot ${report.ok ? "ok" : "deny"}"></span>
-          ${report.ok ? "Hash Chain & Hybrid PQ Checkpoint Verified" : "Audit Verification Failed"}
-        </span>
-        <span class="status-badge">${report.checked_events} events replayed</span>
+  try {
+    const { data: report } = await fetchJson("/api/audit/verify");
+    banner.innerHTML = `
+      <div class="trace-panel ok-border">
+        <div class="trace-head">
+          <span class="trace-title">
+            <span class="status-dot ${report.ok ? "ok" : "deny"}"></span>
+            ${report.ok ? "Hash Chain & Hybrid PQ Checkpoint Verified" : "Audit Verification Failed"}
+          </span>
+          <span class="status-badge">${report.checked_events} events replayed</span>
+        </div>
+        <div class="provenance-line">Head Hash: ${escapeHtml(report.head_hash)} &middot; Checkpoint Alg: ${escapeHtml(report.checkpoint_alg || "n/a")} &middot; Verified: ${String(report.checkpoint_verified)}</div>
+        ${report.error ? `<div class="provenance-line">Error: ${escapeHtml(report.error)}</div>` : ""}
       </div>
-      <div class="provenance-line">Head Hash: ${escapeHtml(report.head_hash)} &middot; Checkpoint Alg: ${escapeHtml(report.checkpoint_alg || "n/a")} &middot; Verified: ${String(report.checkpoint_verified)}</div>
-      ${report.error ? `<div class="provenance-line">Error: ${escapeHtml(report.error)}</div>` : ""}
-    </div>
-  `;
+    `;
+  } catch (err) {
+    banner.innerHTML = `<div class="trace-panel">Audit verify failed: ${escapeHtml(err.message)}</div>`;
+  }
 });
 
 // ADR Explorer
@@ -724,10 +745,10 @@ async function loadAdrs(initialIdx = 0) {
   const list = document.getElementById("adr-list");
   const viewer = document.getElementById("adr-viewer");
   if (!window.__adrsLoaded) {
-    const res = await fetch("/api/adrs");
-    const data = await res.json();
-    window.__adrsLoaded = true;
-    window.__adrsData = data.adrs;
+    try {
+      const { data } = await fetchJson("/api/adrs");
+      window.__adrsLoaded = true;
+      window.__adrsData = data.adrs;
 
     adrSelectFn = (idx) => {
       const safe = Math.max(0, Math.min(window.__adrsData.length - 1, idx));
@@ -749,6 +770,10 @@ async function loadAdrs(initialIdx = 0) {
     list.querySelectorAll(".adr-item").forEach((btn) => {
       btn.addEventListener("click", () => adrSelectFn(Number(btn.dataset.idx)));
     });
+    } catch (err) {
+      viewer.innerHTML = `<div class="feature-card">Failed to load ADRs: ${escapeHtml(err.message)}</div>`;
+      return;
+    }
   }
   if (adrSelectFn) adrSelectFn(initialIdx);
 }

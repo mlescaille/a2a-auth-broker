@@ -24,14 +24,50 @@ function getPeerFetch(env: CheckpointEnv): typeof fetch {
   ]);
 }
 
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data, null, 2), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Access-Control-Allow-Origin": "*",
+      ...SECURITY_HEADERS,
     },
   });
+}
+
+async function parseJsonObject(
+  request: Request
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; response: Response }> {
+  const text = await request.text();
+  if (!text.trim()) return { ok: true, data: {} };
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {
+        ok: false,
+        response: json(
+          { error: "invalid_request", error_description: "Request body must be a JSON object" },
+          400
+        ),
+      };
+    }
+    return { ok: true, data: parsed as Record<string, unknown> };
+  } catch {
+    return {
+      ok: false,
+      response: json(
+        { error: "invalid_request", error_description: "Malformed JSON request body" },
+        400
+      ),
+    };
+  }
 }
 
 async function fetchJwks(
@@ -89,7 +125,9 @@ export default {
 
     // OpenID AuthZEN 1.0 Direct Evaluation Route
     if (request.method === "POST" && url.pathname === "/access/v1/evaluation") {
-      const body = (await request.json()) as {
+      const parsed = await parseJsonObject(request);
+      if (!parsed.ok) return parsed.response;
+      const body = parsed.data as {
         action?: { name?: string };
         context?: {
           mandate?: MandateType;
@@ -123,7 +161,9 @@ export default {
     if (request.method === "POST" && url.pathname === "/v1/invoke") {
       const licenseJwt = request.headers.get("Agent-License") ?? "";
       const justificationJwt = request.headers.get("Agent-Justification") ?? "";
-      const body = (await request.json().catch(() => ({}))) as {
+      const parsed = await parseJsonObject(request);
+      if (!parsed.ok) return parsed.response;
+      const body = parsed.data as {
         action?: string;
         resource?: { type: string; id: string };
         location?: string;

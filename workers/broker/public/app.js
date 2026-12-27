@@ -308,20 +308,36 @@ function renderMarkdown(md) {
   return html;
 }
 
+const VALID_TABS = new Set(["flow", "arch", "attacks", "pq", "audit", "adrs"]);
+
+function activateTab(tab, opts = {}) {
+  const safeTab = VALID_TABS.has(tab) ? tab : "flow";
+  document.querySelectorAll(".tab-pill").forEach((b) => {
+    const isTarget = b.dataset.tab === safeTab;
+    b.classList.toggle("active", isTarget);
+    b.setAttribute("aria-selected", String(isTarget));
+  });
+  document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+  const panel = document.getElementById(`tab-${safeTab}`);
+  if (panel) panel.classList.add("active");
+
+  if (opts.updateHash !== false) {
+    const nextHash =
+      safeTab === "adrs" && typeof opts.adrSlug === "string"
+        ? `#adrs/${opts.adrSlug}`
+        : `#${safeTab}`;
+    if (window.location.hash !== nextHash) {
+      history.replaceState(null, "", nextHash);
+    }
+  }
+
+  if (safeTab === "audit") loadAudit();
+  if (safeTab === "adrs") loadAdrs(opts.adrIdx ?? 0, { updateHash: opts.updateHash });
+}
+
 // Tab navigation (Linear pill tab lift)
 document.querySelectorAll(".tab-pill").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab-pill").forEach((b) => {
-      b.classList.remove("active");
-      b.setAttribute("aria-selected", "false");
-    });
-    document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    btn.setAttribute("aria-selected", "true");
-    document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-    if (btn.dataset.tab === "audit") loadAudit();
-    if (btn.dataset.tab === "adrs" && !window.__adrsLoaded) loadAdrs();
-  });
+  btn.addEventListener("click", () => activateTab(btn.dataset.tab));
 });
 
 async function loadOverview(refresh = false) {
@@ -741,7 +757,7 @@ document.getElementById("btn-verify-audit").addEventListener("click", async () =
 // ADR Explorer
 let adrSelectFn = null;
 
-async function loadAdrs(initialIdx = 0) {
+async function loadAdrs(initialIdx = 0, opts = {}) {
   const list = document.getElementById("adr-list");
   const viewer = document.getElementById("adr-viewer");
   if (!window.__adrsLoaded) {
@@ -750,10 +766,17 @@ async function loadAdrs(initialIdx = 0) {
       window.__adrsLoaded = true;
       window.__adrsData = data.adrs;
 
-    adrSelectFn = (idx) => {
+    adrSelectFn = (idx, syncHash = true) => {
       const safe = Math.max(0, Math.min(window.__adrsData.length - 1, idx));
       list.querySelectorAll(".adr-item").forEach((el, i) => el.classList.toggle("active", i === safe));
       viewer.innerHTML = renderMarkdown(window.__adrsData[safe].markdown);
+      if (syncHash) {
+        const slug = String(window.__adrsData[safe].id || `adr-${safe + 1}`).toLowerCase();
+        const targetHash = `#adrs/${slug}`;
+        if (window.location.hash !== targetHash) {
+          history.replaceState(null, "", targetHash);
+        }
+      }
     };
 
     list.innerHTML = data.adrs
@@ -768,25 +791,33 @@ async function loadAdrs(initialIdx = 0) {
       .join("");
 
     list.querySelectorAll(".adr-item").forEach((btn) => {
-      btn.addEventListener("click", () => adrSelectFn(Number(btn.dataset.idx)));
+      btn.addEventListener("click", () => adrSelectFn(Number(btn.dataset.idx), true));
     });
     } catch (err) {
       viewer.innerHTML = `<div class="feature-card">Failed to load ADRs: ${escapeHtml(err.message)}</div>`;
       return;
     }
   }
-  if (adrSelectFn) adrSelectFn(initialIdx);
+  if (adrSelectFn) adrSelectFn(initialIdx, opts.updateHash !== false);
 }
 
 function openAdrTab(idx) {
-  document.querySelectorAll(".tab-pill").forEach((b) => {
-    const isTarget = b.dataset.tab === "adrs";
-    b.classList.toggle("active", isTarget);
-    b.setAttribute("aria-selected", String(isTarget));
-  });
-  document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-  document.getElementById("tab-adrs").classList.add("active");
-  loadAdrs(idx);
+  activateTab("adrs", { adrIdx: idx, updateHash: true });
+}
+
+function syncTabFromHash() {
+  const raw = window.location.hash.replace(/^#/, "").trim().toLowerCase();
+  if (!raw) return;
+  if (raw.startsWith("adrs/")) {
+    const sub = raw.slice(5);
+    const numMatch = sub.match(/(\d+)/);
+    const adrIdx = numMatch ? Math.max(0, Number.parseInt(numMatch[1], 10) - 1) : 0;
+    activateTab("adrs", { adrIdx, updateHash: false });
+    return;
+  }
+  if (VALID_TABS.has(raw)) {
+    activateTab(raw, { updateHash: false });
+  }
 }
 
 // Interactive Architecture Diagram Controller
@@ -882,6 +913,8 @@ function initArchitectureDiagram() {
   renderArchStep(0);
 }
 
+window.addEventListener("hashchange", syncTabFromHash);
 initArchitectureDiagram();
 initAttackLab();
+syncTabFromHash();
 loadOverview(false);

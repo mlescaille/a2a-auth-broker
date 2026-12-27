@@ -4,6 +4,30 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>a2a-auth-broker — Post-Quantum Inter-Agent Auth Broker</title>
+    <meta
+      name="description"
+      content="Post-quantum Inter-Agent (A2A) Auth Broker across 5 isolated Cloudflare Workers: RFC 8693 Token Exchange, RFC 9449 DPoP, hybrid MLDSA65-Ed25519, Durable Object cascade revocation, and an external agent-license checkpoint."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="a2a-auth-broker — Post-Quantum Inter-Agent Auth Broker" />
+    <meta
+      property="og:description"
+      content="Interactive 5-Worker Cloudflare deployment demonstrating hybrid MLDSA65-Ed25519 A2A delegation, 9 live attacks, PQ edge wire budgets, and an external agent-license checkpoint."
+    />
+    <meta property="og:url" content="https://a2a-broker.thebes-labs.workers.dev/" />
+    <meta property="og:image" content="https://a2a-broker.thebes-labs.workers.dev/og-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="a2a-auth-broker — Post-Quantum Inter-Agent Auth Broker" />
+    <meta
+      name="twitter:description"
+      content="Live 5-Worker post-quantum A2A auth broker with RFC 8693 token exchange, DPoP, 9-scenario Attack Lab, and external agent-license checkpoint."
+    />
+    <meta name="twitter:image" content="https://a2a-broker.thebes-labs.workers.dev/og-preview.png" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235e6ad2'/%3E%3Cpath d='M16 5.5L25 10.7V21.3L16 26.5L7 21.3V10.7L16 5.5Z' fill='none' stroke='%23ffffff' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffffff'/%3E%3C/svg%3E"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -77,6 +101,18 @@
           <div class="meta-badges">
             <span class="status-badge status-secure">Default: MLDSA65-Ed25519</span>
             <span class="status-badge">TLS 1.3: X25519MLKEM768</span>
+            <a
+              class="status-badge status-link"
+              href="https://www.mlescaille.com/writing/a2a-auth-broker/"
+              target="_blank"
+              rel="noreferrer"
+            >Read Write-up &#8599;</a>
+            <a
+              class="status-badge status-link"
+              href="https://github.com/mlescaille/a2a-auth-broker"
+              target="_blank"
+              rel="noreferrer"
+            >GitHub &#8599;</a>
           </div>
         </div>
       </section>
@@ -146,7 +182,7 @@
 
           <div id="chain-output" class="console-body">
             <div class="empty-state">
-              Run a live 3-hop delegation chain to inspect decoded RFC 8693 <code>act</code> chains, hybrid PQ header budgets, AuthZEN policy traces, and revocation checks across all 4 deployed Workers.
+              Run a live 3-hop delegation chain to inspect decoded RFC 8693 <code>act</code> chains, hybrid PQ header budgets, AuthZEN policy traces, and revocation checks across all 5 deployed Workers.
             </div>
           </div>
         </div>
@@ -329,7 +365,7 @@
         <div class="arch-cards-grid">
           <div class="feature-card">
             <div class="eyebrow">ISOLATION &amp; TRANSPORT</div>
-            <h3 class="card-heading">4 Separate Isolates &amp; Service Bindings</h3>
+            <h3 class="card-heading">5 Separate Isolates &amp; Service Bindings</h3>
             <p class="card-copy">
               Every agent runs in its own Cloudflare Worker with an isolated 164-byte NIST FIPS 204 <code>PQH-SEED</code> secret (solving Cloudflare's 5.1 KB Worker secret limit vs. 8.3 KB expanded ML-DSA-65 keys).
             </p>
@@ -353,7 +389,7 @@
         </div>
       </section>
 
-      <!-- TAB 3: 7-SCENARIO ATTACK LAB -->
+      <!-- TAB 3: 9-SCENARIO ATTACK LAB -->
       <section id="tab-attacks" class="panel">
         <div class="section-head">
           <div>
@@ -426,8 +462,11 @@
 
     <footer class="site-footer">
       <div class="footer-inner">
-        <span>a2a-auth-broker &middot; Design system: <code>DESIGN.md</code> (Linear craft spec)</span>
+        <span>a2a-auth-broker &middot; Post-Quantum Inter-Agent Auth &amp; <code>agent-license</code> Checkpoint</span>
         <div class="footer-links">
+          <a href="https://www.mlescaille.com/writing/a2a-auth-broker/" target="_blank" rel="noreferrer">Write-up</a>
+          <a href="https://github.com/mlescaille/a2a-auth-broker" target="_blank" rel="noreferrer">GitHub</a>
+          <a href="https://github.com/mlescaille/agent-town" target="_blank" rel="noreferrer">agent-town</a>
           <a href="/.well-known/openid-configuration" target="_blank" rel="noreferrer">OIDC Discovery</a>
           <a href="/.well-known/jwks.json" target="_blank" rel="noreferrer">Broker JWKS</a>
           <a href="/statuslist" target="_blank" rel="noreferrer">Status List JWT</a>

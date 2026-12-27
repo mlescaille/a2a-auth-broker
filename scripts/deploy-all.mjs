@@ -75,7 +75,7 @@ runWrangler(
   path.join(root, "workers", "broker")
 );
 
-// 4. First deploy pass to obtain real *.workers.dev URLs for all 4 Workers
+// 4. First deploy pass to obtain real *.workers.dev URLs for all 5 Workers
 const deployedUrls = {};
 
 for (const w of workers) {

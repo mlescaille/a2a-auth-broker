@@ -1,5 +1,8 @@
 # `a2a-auth-broker`
 
+[![CI](https://github.com/mlescaille/a2a-auth-broker/actions/workflows/ci.yml/badge.svg)](https://github.com/mlescaille/a2a-auth-broker/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **A post-quantum inter-agent (A2A) authorization broker across 5 isolated Cloudflare Workers that enforces per-hop RFC 8693 delegation, sender-constrained DPoP, cascade revocation, and an external `agent-license` tool checkpoint.**
 
 - **Live Web Console (no setup):** https://a2a-broker.thebes-labs.workers.dev/
@@ -16,8 +19,23 @@
 1. Open the live console at https://a2a-broker.thebes-labs.workers.dev/.
 2. Confirm the **5/5 Workers Online** topology across `a2a-broker`, `Orchestrator`, `Partner Researcher`, `Executor`, and `Tool Checkpoint`.
 3. Click **Run Live End-to-End Chain** to execute a real 3-hop `MLDSA65-Ed25519` delegation flow across internal and external trust domains, inspect decoded RFC 8693 `act` chains and header byte budgets (~14.2 KB combined), and test the live **Revoke txn** cascade kill switch.
-4. Switch to the **Attack Lab** tab and run all **9 live attacks** (confused deputy, stolen token + rogue key, atomic DPoP replay, scope widening, delegation cycle, mid-chain revocation, PQ strip/downgrade, authority-basis lie, and `agent_initiated` write/budget abuse).
-5. Open **Audit Log** and click **Verify Chain** to replay the SHA-256 hash chain and verify the hybrid post-quantum checkpoint signature.
+4. Switch to the **[Attack Lab](https://a2a-broker.thebes-labs.workers.dev/#attacks)** tab and run all **9 live attacks** (confused deputy, stolen token + rogue key, atomic DPoP replay, scope widening, delegation cycle, mid-chain revocation, PQ strip/downgrade, authority-basis lie, and `agent_initiated` write/budget abuse).
+5. Open **[Audit Log](https://a2a-broker.thebes-labs.workers.dev/#audit)** and click **Verify Chain** to replay the SHA-256 hash chain and verify the hybrid post-quantum checkpoint signature.
+
+### Verify Live from Your Terminal (`curl`)
+
+```bash
+# 1. Inspect OAuth / post-quantum discovery metadata
+curl -s https://a2a-broker.thebes-labs.workers.dev/.well-known/openid-configuration | jq
+
+# 2. Replay the live SHA-256 audit hash chain and verify its MLDSA65-Ed25519 checkpoint
+curl -s https://a2a-broker.thebes-labs.workers.dev/api/audit/verify | jq
+
+# 3. Fire a live confused-deputy attack across deployed Workers (expected: blocked=true, 403 audience_mismatch)
+curl -s -X POST https://a2a-broker.thebes-labs.workers.dev/api/lab/attack \
+  -H "Content-Type: application/json" \
+  -d '{"scenario":"confused_deputy"}' | jq '{scenario, blocked, http_status, observed_code}'
+```
 
 ---
 

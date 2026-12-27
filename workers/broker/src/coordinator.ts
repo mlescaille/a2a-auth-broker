@@ -81,6 +81,12 @@ export class BrokerCoordinatorDO extends DurableObject<BrokerEnv> {
           used_calls INTEGER NOT NULL DEFAULT 0
         );
 
+        CREATE TABLE IF NOT EXISTS rate_limits (
+          bucket_key TEXT PRIMARY KEY,
+          count INTEGER NOT NULL,
+          reset_at INTEGER NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS meta (
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL
@@ -452,8 +458,72 @@ export class BrokerCoordinatorDO extends DurableObject<BrokerEnv> {
     };
   }
 
+  /**
+   * Fixed-window per-IP rate limiter for public demo mutation routes.
+   */
+  async checkRateLimit(
+    bucketKey: string,
+    limit: number,
+    windowSeconds = 60
+  ): Promise<{
+    allowed: boolean;
+    remaining: number;
+    reset_at: number;
+    retry_after: number;
+  }> {
+    const now = Math.floor(Date.now() / 1000);
+    const existing = this.ctx.storage.sql
+      .exec<{ count: number; reset_at: number }>(
+        "SELECT count, reset_at FROM rate_limits WHERE bucket_key = ?",
+        bucketKey
+      )
+      .toArray()[0];
+
+    if (!existing || existing.reset_at <= now) {
+      const resetAt = now + windowSeconds;
+      this.ctx.storage.sql.exec(
+        "INSERT INTO rate_limits (bucket_key, count, reset_at) VALUES (?, 1, ?) ON CONFLICT(bucket_key) DO UPDATE SET count = 1, reset_at = excluded.reset_at",
+        bucketKey,
+        resetAt
+      );
+      const currentAlarm = await this.ctx.storage.getAlarm();
+      if (!currentAlarm) {
+        await this.ctx.storage.setAlarm(Date.now() + windowSeconds * 1000);
+      }
+      return {
+        allowed: true,
+        remaining: Math.max(0, limit - 1),
+        reset_at: resetAt,
+        retry_after: 0,
+      };
+    }
+
+    if (existing.count >= limit) {
+      return {
+        allowed: false,
+        remaining: 0,
+        reset_at: existing.reset_at,
+        retry_after: Math.max(1, existing.reset_at - now),
+      };
+    }
+
+    const nextCount = existing.count + 1;
+    this.ctx.storage.sql.exec(
+      "UPDATE rate_limits SET count = ? WHERE bucket_key = ?",
+      nextCount,
+      bucketKey
+    );
+    return {
+      allowed: true,
+      remaining: Math.max(0, limit - nextCount),
+      reset_at: existing.reset_at,
+      retry_after: 0,
+    };
+  }
+
   async alarm(): Promise<void> {
     const now = Math.floor(Date.now() / 1000);
     this.ctx.storage.sql.exec("DELETE FROM dpop_jtis WHERE expires_at <= ?", now);
+    this.ctx.storage.sql.exec("DELETE FROM rate_limits WHERE reset_at <= ?", now);
   }
 }

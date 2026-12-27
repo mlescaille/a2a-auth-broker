@@ -218,15 +218,32 @@ a:hover {
   border-color: var(--hairline-strong);
 }
 
-.status-link {
-  color: var(--ink-muted);
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+.status-exception {
+  color: #f4a3a3;
+  background: rgba(207, 92, 92, 0.12);
+  border-color: rgba(207, 92, 92, 0.35);
 }
 
-.status-link:hover {
+.decision-plain {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-subtle);
+}
+
+.hero-links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hero-links a {
+  color: var(--ink-muted);
+}
+
+.hero-links a:hover {
   color: var(--ink);
-  border-color: var(--hairline-strong);
-  background: var(--surface-3);
 }
 
 .status-dot {
@@ -424,9 +441,71 @@ button:disabled {
 /* Topology Cards (feature-card: surface-1, rounded-lg 12px, 1px hairline, subtle top edge highlight) */
 .topology-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-md);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-sm);
   margin-bottom: var(--space-lg);
+}
+
+.node-card {
+  padding: 16px 18px;
+  min-height: 112px;
+}
+
+/* Single cohesive skeleton system (Rules #7 and #10) */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+
+.skeleton {
+  background: var(--surface-3);
+  border-radius: var(--rounded-sm);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-title {
+  height: 16px;
+  width: 68%;
+  margin-bottom: 4px;
+}
+
+.skeleton-line {
+  height: 12px;
+  width: 100%;
+}
+
+.skeleton-line.short {
+  width: 60%;
+}
+
+.skeleton-table {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-row {
+  height: 36px;
+  width: 100%;
+}
+
+.skeleton-adr-item {
+  height: 62px;
+  width: 100%;
+  border-radius: var(--rounded-md);
+}
+
+.skeleton-hop {
+  height: 116px;
+  width: 100%;
+  border-radius: var(--rounded-lg);
 }
 
 .feature-card,
@@ -504,23 +583,23 @@ button:disabled {
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-md);
+  gap: var(--space-sm);
   padding-bottom: var(--space-md);
+  margin-bottom: var(--space-md);
   border-bottom: 1px solid var(--hairline);
 }
 
 .field-group {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(140px, 1fr));
   gap: var(--space-sm);
-  flex: 1 1 560px;
+  flex: 1 1 600px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  flex: 1 1 180px;
 }
 
 .field span {
@@ -822,11 +901,54 @@ pre {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.attack-card:hover {
+  background: var(--surface-2);
+  border-color: var(--hairline-strong);
+}
+
+.attack-card:focus-visible {
+  outline: 2px solid rgba(94, 105, 209, 0.5);
+  outline-offset: 2px;
+}
+
+.attack-card.is-running {
+  opacity: 0.72;
+  cursor: wait;
 }
 
 .attack-card.blocked {
   border-color: var(--hairline-strong);
   background: var(--surface-2);
+}
+
+.attack-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--hairline);
+  font-size: 12px;
+  color: var(--ink-subtle);
+}
+
+.attack-foot code {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.attack-cta {
+  color: var(--ink-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.attack-card:hover .attack-cta {
+  color: var(--ink);
 }
 
 .attack-title {
@@ -899,8 +1021,30 @@ tbody tr {
   transition: background 0.12s ease;
 }
 
-tbody tr:hover {
+tbody tr.audit-row {
+  cursor: pointer;
+}
+
+tbody tr.audit-row:hover {
   background: var(--surface-2);
+}
+
+tbody tr.audit-detail-row {
+  background: var(--canvas);
+}
+
+tbody tr.audit-detail-row:hover {
+  background: var(--canvas);
+}
+
+tbody tr.audit-detail-row td {
+  padding: 14px 16px;
+}
+
+tbody tr.audit-detail-row pre {
+  margin: 0;
+  padding-top: 0;
+  border-top: none;
 }
 
 tbody tr:last-child td {
@@ -943,9 +1087,8 @@ tbody tr:last-child td {
 
 .adr-item.active {
   background: var(--surface-2);
-  border-color: var(--hairline-strong);
+  border-color: var(--primary);
   color: var(--ink);
-  box-shadow: inset 2px 0 0 var(--primary);
 }
 
 .adr-item small {
@@ -1052,12 +1195,18 @@ tbody tr:last-child td {
   .topology-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .field-group {
+    grid-template-columns: repeat(2, minmax(140px, 1fr));
+  }
   .attacks-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 768px) {
+  .field-group {
+    grid-template-columns: 1fr;
+  }
   .top-nav {
     height: auto;
     padding: 10px 0;

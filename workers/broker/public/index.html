@@ -88,101 +88,72 @@
     </header>
 
     <main class="page-shell">
-      <!-- Compact Craft Header -->
+      <!-- Compact Header -->
       <section class="hero-strip">
-        <div class="eyebrow">POST-QUANTUM INTER-AGENT OBSERVABILITY &middot; FIPS 204 + RFC 8693 + RFC 9449</div>
         <div class="hero-row">
           <div>
             <h1 class="page-title">Inter-Agent Auth Broker</h1>
             <p class="page-lead">
-              Real-time tracing, sender-constrained hybrid PQ token exchange, atomic cascade revocation, and external <code>agent-license</code> tool checkpoints across 5 isolated Cloudflare Workers.
+              Hybrid <code>MLDSA65-Ed25519</code> token exchange, DPoP replay guards, cascade revocation, and an external <code>agent-license</code> checkpoint across 5 Cloudflare Workers.
             </p>
           </div>
-          <div class="meta-badges">
-            <span class="status-badge status-secure">Default: MLDSA65-Ed25519</span>
-            <span class="status-badge">TLS 1.3: X25519MLKEM768</span>
-            <a
-              class="status-badge status-link"
-              href="https://www.mlescaille.com/writing/a2a-auth-broker/"
-              target="_blank"
-              rel="noreferrer"
-            >Read Write-up &#8599;</a>
-            <a
-              class="status-badge status-link"
-              href="https://github.com/mlescaille/a2a-auth-broker"
-              target="_blank"
-              rel="noreferrer"
-            >GitHub &#8599;</a>
+          <div class="hero-links">
+            <a href="https://www.mlescaille.com/writing/a2a-auth-broker/" target="_blank" rel="noreferrer">Write-up &#8599;</a>
+            <a href="https://github.com/mlescaille/a2a-auth-broker" target="_blank" rel="noreferrer">GitHub &#8599;</a>
           </div>
         </div>
       </section>
 
       <!-- TAB 1: LIVE DELEGATION FLOW -->
       <section id="tab-flow" class="panel active">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">LIVE WORKER TOPOLOGY</div>
-            <h2 class="section-title">Enrolled Workers &amp; Trust Domains</h2>
-          </div>
-          <span class="caption-note">Isolated 164 B FIPS 204 PQH-SEED keys &middot; live /.well-known discovery</span>
+        <div id="topology-grid" class="topology-grid" aria-busy="true">
+          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
         </div>
 
-        <div id="topology-grid" class="topology-grid"></div>
-
-        <!-- Product Console Frame (Linear product-screenshot-card: surface-1, rounded-xl, 24px) -->
+        <!-- Product Console Frame -->
         <div class="console-frame">
           <div class="console-toolbar">
             <div class="field-group">
               <label class="field">
-                <span>Subject (sub)</span>
+                <span>Subject</span>
                 <input id="input-sub" class="text-input" type="text" value="user:alice" />
               </label>
               <label class="field">
-                <span>Signature Profile</span>
+                <span>Signature</span>
                 <select id="select-alg" class="text-input">
-                  <option value="MLDSA65-Ed25519" selected>MLDSA65-Ed25519 (Hybrid PQ — Default)</option>
-                  <option value="ML-DSA-65">ML-DSA-65 (Pure PQ — tests hybrid_pq tier)</option>
-                  <option value="EdDSA">EdDSA (Classical — tests downgrade block)</option>
+                  <option value="MLDSA65-Ed25519" selected>MLDSA65-Ed25519</option>
+                  <option value="ML-DSA-65">ML-DSA-65</option>
+                  <option value="EdDSA">EdDSA</option>
                 </select>
               </label>
               <label class="field">
-                <span>DPoP Header Mode</span>
+                <span>DPoP Header</span>
                 <select id="select-dpop-mode" class="text-input">
-                  <option value="inline_jwk" selected>inline_jwk (14.2 KB combined)</option>
-                  <option value="kid_jku">kid_jku JWKS-referenced (10.7 KB combined)</option>
+                  <option value="inline_jwk" selected>inline_jwk</option>
+                  <option value="kid_jku">kid_jku</option>
                 </select>
               </label>
               <label class="field">
-                <span>Terminal Mandate (agent-license)</span>
+                <span>Mandate</span>
                 <select id="select-mandate" class="text-input">
-                  <option value="user_goal" selected>user_goal (goal + scoped actions)</option>
-                  <option value="direct_request">direct_request (exact 1:1 action/location)</option>
-                  <option value="agent_initiated">agent_initiated (read-only ceiling)</option>
+                  <option value="user_goal" selected>user_goal</option>
+                  <option value="direct_request">direct_request</option>
+                  <option value="agent_initiated">agent_initiated</option>
                 </select>
               </label>
             </div>
             <div class="toolbar-actions">
-              <button class="btn-primary" id="btn-run-chain">Run Live End-to-End Chain</button>
+              <button class="btn-primary" id="btn-run-chain">Run chain</button>
             </div>
-          </div>
-
-          <div class="flow-breadcrumb">
-            <code>User</code>
-            <span class="arrow">&rarr;</span>
-            <code>Orchestrator</code>
-            <span class="arrow">&rarr;</span>
-            <code>Partner Researcher (Status List)</code>
-            <span class="arrow">&rarr;</span>
-            <code>Executor (Introspect)</code>
-            <span class="arrow">&rarr;</span>
-            <code>Broker /v1/licenses/bridge</code>
-            <span class="arrow">&rarr;</span>
-            <code>Tool Checkpoint (agent-license + AuthZEN)</code>
           </div>
 
           <div id="chain-output" class="console-body">
             <div class="empty-state">
-              Run a live 3-hop delegation chain to inspect decoded RFC 8693 <code>act</code> chains, hybrid PQ header budgets, AuthZEN policy traces, and revocation checks across all 5 deployed Workers.
+              Run a chain to inspect RFC 8693 <code>act</code> provenance, PQ header budgets, AuthZEN decisions, and revocation across all 5 Workers.
             </div>
           </div>
         </div>
@@ -192,15 +163,14 @@
       <section id="tab-arch" class="panel">
         <div class="section-head">
           <div>
-            <div class="eyebrow">SYSTEM ARCHITECTURE &amp; TRUST BOUNDARIES</div>
-            <h2 class="section-title">5-Worker Post-Quantum A2A + agent-license Topology</h2>
+            <h2 class="section-title">Architecture</h2>
             <p class="section-desc">
-              Step through the 10-stage RFC 8693 + RFC 9449 DPoP + <code>agent-license</code> Checkpoint protocol flow across 5 isolated Cloudflare Workers, internal vs. external trust domains, Durable Object coordination, and D1 hash-chained storage.
+              Step through the 10-stage RFC 8693, DPoP, and <code>agent-license</code> flow across 5 Cloudflare Workers.
             </p>
           </div>
           <div class="btn-group">
             <button class="btn-secondary btn-compact" id="btn-arch-prev">&larr; Prev</button>
-            <button class="btn-primary btn-compact" id="btn-arch-next">Next Step &rarr;</button>
+            <button class="btn-primary btn-compact" id="btn-arch-next">Next &rarr;</button>
           </div>
         </div>
 
@@ -361,13 +331,12 @@
           <div id="arch-step-detail" class="trace-panel"></div>
         </div>
 
-        <!-- Two-Up Technical Cards (Linear feature-card) -->
+        <!-- Two-Up Technical Cards -->
         <div class="arch-cards-grid">
           <div class="feature-card">
-            <div class="eyebrow">ISOLATION &amp; TRANSPORT</div>
             <h3 class="card-heading">5 Separate Isolates &amp; Service Bindings</h3>
             <p class="card-copy">
-              Every agent runs in its own Cloudflare Worker with an isolated 164-byte NIST FIPS 204 <code>PQH-SEED</code> secret (solving Cloudflare's 5.1 KB Worker secret limit vs. 8.3 KB expanded ML-DSA-65 keys).
+              Each agent runs in its own Cloudflare Worker with a 164-byte FIPS 204 <code>PQH-SEED</code> secret, avoiding Cloudflare's 5.1 KB secret cap on 8.3 KB expanded ML-DSA-65 keys.
             </p>
             <div class="kv-row"><span>Same-Account Subrequests</span><code>Service Bindings (avoids Error 1042)</code></div>
             <div class="kv-row"><span>DPoP URL Fidelity</span><code>Canonical https://*.workers.dev htu</code></div>
@@ -376,10 +345,9 @@
           </div>
 
           <div class="feature-card">
-            <div class="eyebrow">DEFENSE IN DEPTH</div>
-            <h3 class="card-heading">End-to-End Post-Quantum Stack</h3>
+            <h3 class="card-heading">Post-Quantum Stack</h3>
             <p class="card-copy">
-              Combines transport-layer post-quantum key exchange with fail-closed hybrid application signatures, composing cleanly with agent-to-tool checkpoints like <code>agent-license</code>.
+              Combines transport-layer post-quantum key exchange with fail-closed hybrid application signatures and an external <code>agent-license</code> checkpoint.
             </p>
             <div class="kv-row"><span>L1 · Transport</span><code>Cloudflare TLS 1.3 X25519MLKEM768</code></div>
             <div class="kv-row"><span>L2 · Tokens &amp; PoP</span><code>MLDSA65-Ed25519 (FIPS 204 + RFC 8032)</code></div>
@@ -393,69 +361,84 @@
       <section id="tab-attacks" class="panel">
         <div class="section-head">
           <div>
-            <div class="eyebrow">ADVERSARIAL VERIFICATION</div>
-            <h2 class="section-title">9-Scenario Live Attack Lab</h2>
+            <h2 class="section-title">Attack Lab</h2>
             <p class="section-desc">
-              Fires 7 inter-agent (A2A) attacks + 2 terminal <code>agent-license</code> mandate attacks across all 5 deployed Workers to verify fail-closed cryptographic, policy, and Durable Object defenses.
+              Click any scenario to fire a live malicious request across the 5 deployed Workers.
             </p>
           </div>
-          <button class="btn-primary" id="btn-run-all-attacks">Run All 9 Live Attacks</button>
+          <button class="btn-primary" id="btn-run-all-attacks">Run all 9</button>
         </div>
         <div id="attacks-grid" class="attacks-grid"></div>
       </section>
 
-      <!-- TAB 3: POST-QUANTUM BENCHMARK -->
+      <!-- TAB 4: POST-QUANTUM BENCHMARK -->
       <section id="tab-pq" class="panel">
         <div class="section-head">
           <div>
-            <div class="eyebrow">WIRE BUDGET &amp; CRYPTO-AGILITY</div>
-            <h2 class="section-title">Post-Quantum Edge Benchmark</h2>
+            <h2 class="section-title">PQ Benchmark</h2>
             <p class="section-desc">
-              Live measurement comparing <code>MLDSA65-Ed25519</code>, pure <code>ML-DSA-65</code>, and classical <code>EdDSA</code> against Cloudflare Workers' 16 KB/header and 32 KB total limits.
+              Live header budgets and Edge signing latency against Cloudflare's 16 KB/header and 32 KB total limits.
             </p>
           </div>
-          <button class="btn-primary" id="btn-run-benchmark">Run Live Edge Benchmark</button>
+          <button class="btn-primary" id="btn-run-benchmark">Run benchmark</button>
         </div>
         <div id="benchmark-output" class="console-frame">
           <div class="empty-state">
-            Click <strong>Run Live Edge Benchmark</strong> to measure real header byte budgets and Edge signing latency across all three algorithm profiles.
+            Run the benchmark to measure live header sizes and signing latency across <code>MLDSA65-Ed25519</code>, <code>ML-DSA-65</code>, and <code>EdDSA</code>.
           </div>
         </div>
       </section>
 
-      <!-- TAB 4: TAMPER-EVIDENT AUDIT LOG -->
+      <!-- TAB 5: TAMPER-EVIDENT AUDIT LOG -->
       <section id="tab-audit" class="panel">
         <div class="section-head">
           <div>
-            <div class="eyebrow">CRYPTOGRAPHIC PROVENANCE</div>
-            <h2 class="section-title">Hash-Chained D1 Audit Log</h2>
+            <h2 class="section-title">Audit Log</h2>
             <p class="section-desc">
-              Linearized through <code>BrokerCoordinatorDO</code>, chained via SHA-256 in D1, and signed with <code>MLDSA65-Ed25519</code> checkpoints.
+              Linearized SHA-256 hash chain in D1 with <code>MLDSA65-Ed25519</code> checkpoints. Click any row to inspect details.
             </p>
           </div>
           <div class="btn-group">
-            <button class="btn-primary" id="btn-verify-audit">Verify Chain &amp; PQ Checkpoint</button>
+            <button class="btn-primary" id="btn-verify-audit">Verify chain</button>
             <button class="btn-secondary" id="btn-refresh-audit">Refresh</button>
           </div>
         </div>
         <div id="audit-verify-banner"></div>
-        <div id="audit-table-wrap" class="console-frame table-frame"></div>
+        <div id="audit-table-wrap" class="console-frame table-frame">
+          <div class="skeleton-table">
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+          </div>
+        </div>
       </section>
 
-      <!-- TAB 5: ENGINEERING ADRS -->
+      <!-- TAB 6: ENGINEERING ADRS -->
       <section id="tab-adrs" class="panel">
         <div class="section-head">
           <div>
-            <div class="eyebrow">ARCHITECTURE DOCUMENTATION</div>
-            <h2 class="section-title">Architectural Decision Records (001 &ndash; 009)</h2>
+            <h2 class="section-title">ADRs</h2>
             <p class="section-desc">
-              Compiled directly from <code>docs/adr/*.md</code>, including real Cloudflare Workers deployment findings (FIPS 204 164 B seed form and Service Bindings transport).
+              Nine architectural decision records compiled from <code>docs/adr/*.md</code>.
             </p>
           </div>
         </div>
         <div class="adr-layout">
-          <aside id="adr-list" class="adr-sidebar"></aside>
-          <article id="adr-viewer" class="feature-card adr-article"></article>
+          <aside id="adr-list" class="adr-sidebar">
+            <div class="skeleton skeleton-adr-item"></div>
+            <div class="skeleton skeleton-adr-item"></div>
+            <div class="skeleton skeleton-adr-item"></div>
+            <div class="skeleton skeleton-adr-item"></div>
+          </aside>
+          <article id="adr-viewer" class="feature-card adr-article">
+            <div class="skeleton skeleton-title" style="width:55%;"></div>
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-line short"></div>
+          </article>
         </div>
       </section>
     </main>

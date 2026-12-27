@@ -348,20 +348,17 @@ async function loadOverview(refresh = false) {
     const onlineCount = data.agents.filter((a) => a.online).length;
     const cpOnline = data.checkpoint?.online === true;
     const totalOnline = 1 + onlineCount + (cpOnline ? 1 : 0);
+    pill.className = totalOnline === 5 ? "status-badge" : "status-badge status-exception";
     pill.innerHTML = `
       <span class="status-dot ${totalOnline === 5 ? "ok" : "deny"}"></span>
-      <span>${totalOnline}/5 Workers Online</span>
+      <span>${totalOnline}/5 online</span>
     `;
 
     const brokerCard = `
       <div class="node-card featured">
         <div class="node-head">
           <span class="node-name">a2a-broker</span>
-          <span class="status-badge"><span class="status-dot accent"></span>Authority</span>
         </div>
-        <div class="kv-row"><span>State</span><code>DO + D1</code></div>
-        <div class="kv-row"><span>Default Alg</span><code>${escapeHtml(data.broker.default_alg)}</code></div>
-        <div class="kv-row"><span>Primary kid</span><code>${escapeHtml((data.broker.primary_kid || "").slice(0, 16))}…</code></div>
         <div class="kv-row"><span>Tokens / Revoked</span><code>${data.broker.stats.total_tokens} / ${data.broker.stats.revoked_tokens}</code></div>
         <div class="kv-row"><span>Audit Seq</span><code>#${data.broker.stats.audit_seq}</code></div>
       </div>
@@ -373,15 +370,10 @@ async function loadOverview(refresh = false) {
       <div class="node-card">
         <div class="node-head">
           <span class="node-name">${escapeHtml(ag.name)}</span>
-          <span class="status-badge">
-            <span class="status-dot ${ag.online ? "ok" : "deny"}"></span>
-            ${ag.online ? "Live" : "Offline"}
-          </span>
+          ${ag.online ? "" : `<span class="status-badge status-exception">Offline</span>`}
         </div>
-        <div class="kv-row"><span>Trust Domain</span><code>${escapeHtml(ag.trustDomain)}</code></div>
+        <div class="kv-row"><span>Domain</span><code>${escapeHtml(ag.trustDomain)}</code></div>
         <div class="kv-row"><span>Revocation</span><code>${escapeHtml(ag.revocationMode)}</code></div>
-        <div class="kv-row"><span>Crypto Tier</span><code>hybrid_pq</code></div>
-        <div class="kv-row"><span>Pinned kid</span><code>${escapeHtml((ag.primary_kid || "n/a").slice(0, 16))}…</code></div>
       </div>
     `
       )
@@ -391,21 +383,19 @@ async function loadOverview(refresh = false) {
       <div class="node-card">
         <div class="node-head">
           <span class="node-name">Tool Checkpoint</span>
-          <span class="status-badge">
-            <span class="status-dot ${cpOnline ? "ok" : "deny"}"></span>
-            ${cpOnline ? "Live" : "Offline"}
-          </span>
+          ${cpOnline ? "" : `<span class="status-badge status-exception">Offline</span>`}
         </div>
         <div class="kv-row"><span>Boundary</span><code>agent-license/v1+pq</code></div>
-        <div class="kv-row"><span>PDP Spec</span><code>OpenID AuthZEN 1.0</code></div>
-        <div class="kv-row"><span>Budgets / Replay</span><code>BrokerCoordinatorDO</code></div>
-        <div class="kv-row"><span>Policies</span><code>3 mandate rules</code></div>
+        <div class="kv-row"><span>PDP</span><code>AuthZEN 1.0</code></div>
       </div>
     `;
 
+    grid.setAttribute("aria-busy", "false");
     grid.innerHTML = brokerCard + peerCards + cpCard;
   } catch (err) {
-    pill.innerHTML = `<span class="status-dot deny"></span><span>Overview Error</span>`;
+    pill.className = "status-badge status-exception";
+    pill.innerHTML = `<span class="status-dot deny"></span><span>Overview error</span>`;
+    grid.setAttribute("aria-busy", "false");
     grid.innerHTML = `<div class="feature-card">Failed to load overview: ${escapeHtml(err.message)}</div>`;
   }
 }
@@ -416,7 +406,11 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
   const btn = e.currentTarget;
   const out = document.getElementById("chain-output");
   btn.disabled = true;
-  out.innerHTML = `<div class="empty-state">Executing live 3-hop hybrid post-quantum delegation chain across 5 Cloudflare Workers…</div>`;
+  out.innerHTML = `
+    <div class="skeleton skeleton-hop"></div>
+    <div class="skeleton skeleton-hop"></div>
+    <div class="skeleton skeleton-hop"></div>
+  `;
 
   try {
     const { data } = await fetchJson("/api/demo/run-chain", {
@@ -434,8 +428,8 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
       out.innerHTML = `
         <div class="trace-panel">
           <div class="trace-head">
-            <span class="trace-title"><span class="status-dot deny"></span>Chain Blocked (Policy / Crypto Tier Enforced)</span>
-            <span class="status-badge">HTTP ${data.status}</span>
+            <span class="trace-title">Chain blocked</span>
+            <span class="status-badge status-exception">HTTP ${data.status}</span>
           </div>
           <pre>${escapeHtml(JSON.stringify(data, null, 2))}</pre>
         </div>
@@ -453,10 +447,10 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
         <div class="trace-head">
           <span class="trace-title">
             <span class="status-dot ok"></span>
-            End-to-End 3-Hop Delegation Verified
+            3-Hop Chain Verified
           </span>
           <div class="btn-group">
-            <span class="status-badge">txn: ${escapeHtml(data.txn)} &middot; ${data.total_duration_ms} ms</span>
+            <span class="decision-plain">${escapeHtml(data.txn)} &middot; ${data.total_duration_ms} ms</span>
             <button class="btn-secondary btn-compact" id="btn-revoke-live-txn" data-txn="${escapeHtml(data.txn)}">
               Revoke txn
             </button>
@@ -466,8 +460,8 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
         <div id="live-revoke-status"></div>
       </div>
 
-      ${renderHopCard("Hop 1 · Orchestrator (acme.internal) → Partner Researcher (partner-research.external)", hop1, data.chain_result.downstream.researcher?.verification)}
-      ${renderHopCard("Hop 2 · Partner Researcher (partner-research.external) → Executor (acme.internal)", hop2, exec.verification)}
+      ${renderHopCard("Hop 1 · Orchestrator → Partner Researcher", hop1, data.chain_result.downstream.researcher?.verification)}
+      ${renderHopCard("Hop 2 · Partner Researcher → Executor", hop2, exec.verification)}
       ${renderCheckpointCard(exec.agent_license_checkpoint)}
     `;
 
@@ -505,22 +499,22 @@ function renderHopCard(title, hop, peerVerif) {
     <div class="trace-panel">
       <div class="trace-head">
         <span class="trace-title">${escapeHtml(title)}</span>
-        <span class="status-badge status-secure">${escapeHtml(hop.alg)} &middot; ${escapeHtml(hop.dpop_mode)}</span>
+        <span class="decision-plain">${escapeHtml(hop.alg)} &middot; ${escapeHtml(hop.dpop_mode)}</span>
       </div>
       <div class="metrics-grid">
-        <div class="metric-cell"><span>Authorization Header</span><strong>${hop.authorization_header_bytes} B</strong></div>
-        <div class="metric-cell"><span>DPoP Header</span><strong>${hop.dpop_header_bytes} B</strong></div>
-        <div class="metric-cell"><span>Combined (max 32 KB)</span><strong>${hop.combined_header_bytes} B</strong></div>
+        <div class="metric-cell"><span>Authorization</span><strong>${hop.authorization_header_bytes} B</strong></div>
+        <div class="metric-cell"><span>DPoP</span><strong>${hop.dpop_header_bytes} B</strong></div>
+        <div class="metric-cell"><span>Combined</span><strong>${hop.combined_header_bytes} B</strong></div>
         <div class="metric-cell"><span>Broker Sign</span><strong>${hop.broker_sign_ms} ms</strong></div>
-        <div class="metric-cell"><span>Peer Verify (JWT / DPoP)</span><strong>${peerVerif ? `${peerVerif.token_verify_ms}ms / ${peerVerif.dpop_verify_ms}ms` : "n/a"}</strong></div>
-        <div class="metric-cell"><span>Revocation Check</span><strong>${peerVerif ? `${peerVerif.revocation_method} (${peerVerif.revocation_check_ms}ms)` : "n/a"}</strong></div>
+        <div class="metric-cell"><span>Peer Verify</span><strong>${peerVerif ? `${peerVerif.token_verify_ms}ms / ${peerVerif.dpop_verify_ms}ms` : "n/a"}</strong></div>
+        <div class="metric-cell"><span>Revocation</span><strong>${peerVerif ? `${peerVerif.revocation_method} (${peerVerif.revocation_check_ms}ms)` : "n/a"}</strong></div>
       </div>
       <details>
-        <summary>Inspect Decoded Access Token (RFC 8693 act chain, aud, cnf.jkt, RAR)</summary>
+        <summary>Access token (JWT)</summary>
         <pre>${escapeHtml(JSON.stringify(hop.decoded_token, null, 2))}</pre>
       </details>
       <details>
-        <summary>Inspect Decoded RFC 9449 DPoP Proof &amp; AuthZEN Policy Trace</summary>
+        <summary>DPoP proof &amp; AuthZEN trace</summary>
         <pre>${escapeHtml(JSON.stringify({ authzen: hop.authzen, dpop_header: hop.decoded_dpop?.header, dpop_payload: hop.decoded_dpop?.payload }, null, 2))}</pre>
       </details>
     </div>
@@ -536,62 +530,76 @@ function renderCheckpointCard(cp) {
       <div class="trace-head">
         <span class="trace-title">
           <span class="status-dot ${cp.decision === "allow" ? "ok" : "deny"}"></span>
-          Hop 3 · External agent-license Checkpoint (a2a-tool-checkpoint · 5th Worker)
+          Hop 3 · Tool Checkpoint (a2a-tool-checkpoint)
         </span>
-        <span class="status-badge status-secure">mandate: ${escapeHtml(v.mandate?.type || "user_goal")} &middot; AuthZEN: ${escapeHtml((v.authzen?.context?.determining_policies || []).join(", "))}</span>
+        <span class="decision-plain">${escapeHtml(v.mandate?.type || "user_goal")} &middot; ${escapeHtml((v.authzen?.context?.determining_policies || []).join(", "))}</span>
       </div>
       <div class="metrics-grid">
-        <div class="metric-cell"><span>Agent-License Header</span><strong>${cp.license_bytes} B</strong></div>
-        <div class="metric-cell"><span>Agent-Justification</span><strong>${cp.justification_bytes} B</strong></div>
-        <div class="metric-cell"><span>Combined Headers</span><strong>${cp.combined_license_header_bytes} B</strong></div>
-        <div class="metric-cell"><span>Atomic DO Budget</span><strong>${v.budget_used ?? 1} / ${v.budget_max ?? "∞"}</strong></div>
-        <div class="metric-cell"><span>Justification Basis</span><strong>${escapeHtml(v.basis || "n/a")}</strong></div>
-        <div class="metric-cell"><span>Checkpoint Verify</span><strong>${v.license_verify_ms ?? 0}ms / ${v.justification_verify_ms ?? 0}ms</strong></div>
+        <div class="metric-cell"><span>Agent-License</span><strong>${cp.license_bytes} B</strong></div>
+        <div class="metric-cell"><span>Justification</span><strong>${cp.justification_bytes} B</strong></div>
+        <div class="metric-cell"><span>Combined</span><strong>${cp.combined_license_header_bytes} B</strong></div>
+        <div class="metric-cell"><span>Budget</span><strong>${v.budget_used ?? 1} / ${v.budget_max ?? "∞"}</strong></div>
+        <div class="metric-cell"><span>Basis</span><strong>${escapeHtml(v.basis || "n/a")}</strong></div>
+        <div class="metric-cell"><span>Verify</span><strong>${v.license_verify_ms ?? 0}ms / ${v.justification_verify_ms ?? 0}ms</strong></div>
       </div>
-      <div class="provenance-line">Accepted why: "${escapeHtml(toolRes.why_accepted || "")}" (${escapeHtml(toolRes.summary || "")})</div>
+      <div class="provenance-line">${escapeHtml(toolRes.why_accepted || toolRes.summary || "")}</div>
       <details>
-        <summary>Inspect Decoded agent-license+jwt (urn:agent-license:tool, mandate, act chain, req_hash)</summary>
+        <summary>Agent-License (JWT)</summary>
         <pre>${escapeHtml(JSON.stringify(cp.decoded_license, null, 2))}</pre>
       </details>
       <details>
-        <summary>Inspect Decoded agent-justification+jwt &amp; OpenID AuthZEN 1.0 Decision</summary>
+        <summary>Agent-Justification &amp; AuthZEN</summary>
         <pre>${escapeHtml(JSON.stringify({ justification: cp.decoded_justification, authzen: v.authzen }, null, 2))}</pre>
       </details>
     </div>
   `;
 }
 
-// Attack Lab
+// Attack Lab (full card clickable, badges only for exceptions)
 function initAttackLab() {
   const grid = document.getElementById("attacks-grid");
   grid.innerHTML = ATTACK_SCENARIOS.map(
     (s) => `
-      <div class="attack-card" id="attack-card-${s.id}">
+      <div class="attack-card" id="attack-card-${s.id}" data-attack="${s.id}" role="button" tabindex="0" aria-label="Run ${escapeHtml(s.title)}">
         <div class="node-head">
           <h3 class="attack-title">${escapeHtml(s.title)}</h3>
-          <span class="status-badge" id="attack-badge-${s.id}">
-            <span class="status-dot"></span>Ready
-          </span>
+          <span id="attack-status-${s.id}"></span>
         </div>
         <p class="attack-desc">${escapeHtml(s.desc)}</p>
-        <div class="expected-line">Expected: ${escapeHtml(s.expected)}</div>
-        <button class="btn-secondary" data-attack="${s.id}">Launch Live Attack</button>
+        <div class="attack-foot">
+          <code>${escapeHtml(s.expected)}</code>
+          <span class="attack-cta" id="attack-cta-${s.id}">Run &rarr;</span>
+        </div>
         <div id="attack-result-${s.id}"></div>
       </div>
     `
   ).join("");
 
-  grid.querySelectorAll("button[data-attack]").forEach((btn) => {
-    btn.addEventListener("click", () => runAttack(btn.dataset.attack, btn));
+  grid.querySelectorAll(".attack-card[data-attack]").forEach((card) => {
+    const trigger = (e) => {
+      if (e.target && e.target.closest("details")) return;
+      runAttack(card.dataset.attack);
+    };
+    card.addEventListener("click", trigger);
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        if (e.target && e.target.closest("details")) return;
+        e.preventDefault();
+        runAttack(card.dataset.attack);
+      }
+    });
   });
 }
 
-async function runAttack(id, btn) {
-  const badge = document.getElementById(`attack-badge-${id}`);
+async function runAttack(id) {
+  const statusEl = document.getElementById(`attack-status-${id}`);
+  const ctaEl = document.getElementById(`attack-cta-${id}`);
   const resultEl = document.getElementById(`attack-result-${id}`);
   const card = document.getElementById(`attack-card-${id}`);
-  if (btn) btn.disabled = true;
-  badge.innerHTML = `<span class="status-dot accent"></span>Running…`;
+  if (card.classList.contains("is-running")) return;
+  card.classList.add("is-running");
+  statusEl.innerHTML = "";
+  ctaEl.textContent = "Running…";
 
   try {
     const { data } = await fetchJson("/api/lab/attack", {
@@ -600,22 +608,25 @@ async function runAttack(id, btn) {
       body: JSON.stringify({ scenario: id }),
     });
     if (data.blocked) {
-      badge.innerHTML = `<span class="status-dot ok"></span>Blocked (${data.duration_ms}ms)`;
+      statusEl.innerHTML = `<span class="decision-plain">Blocked &middot; ${data.duration_ms}ms</span>`;
+      ctaEl.textContent = "Re-run →";
       card.classList.add("blocked");
     } else {
-      badge.innerHTML = `<span class="status-dot deny"></span>Unexpected`;
+      statusEl.innerHTML = `<span class="status-badge status-exception">Unexpected</span>`;
+      ctaEl.textContent = "Re-run →";
     }
     resultEl.innerHTML = `
       <details open>
-        <summary>Wire Response (${escapeHtml(data.actual_code || data.expected_code)})</summary>
+        <summary>Response (${escapeHtml(data.actual_code || data.expected_code)})</summary>
         <pre>${escapeHtml(JSON.stringify(data, null, 2))}</pre>
       </details>
     `;
   } catch (err) {
-    badge.innerHTML = `<span class="status-dot deny"></span>Error`;
+    statusEl.innerHTML = `<span class="status-badge status-exception">Error</span>`;
+    ctaEl.textContent = "Retry →";
     resultEl.innerHTML = `<pre>${escapeHtml(err.message)}</pre>`;
   } finally {
-    if (btn) btn.disabled = false;
+    card.classList.remove("is-running");
   }
 }
 
@@ -623,7 +634,7 @@ document.getElementById("btn-run-all-attacks").addEventListener("click", async (
   const btn = e.currentTarget;
   btn.disabled = true;
   for (const s of ATTACK_SCENARIOS) {
-    await runAttack(s.id, null);
+    await runAttack(s.id);
   }
   btn.disabled = false;
   loadOverview(false);
@@ -634,12 +645,18 @@ document.getElementById("btn-run-benchmark").addEventListener("click", async (e)
   const btn = e.currentTarget;
   const out = document.getElementById("benchmark-output");
   btn.disabled = true;
-  out.innerHTML = `<div class="empty-state">Measuring live Edge header budgets and signing timings…</div>`;
+  out.innerHTML = `
+    <div class="console-body">
+      <div class="skeleton skeleton-hop"></div>
+      <div class="skeleton skeleton-hop"></div>
+      <div class="skeleton skeleton-hop"></div>
+    </div>
+  `;
   try {
     const { data } = await fetchJson("/api/demo/benchmark");
     out.innerHTML = `
       <div class="console-body">
-        <div class="provenance-line">Transport Layer: ${escapeHtml(data.transport_tls)}</div>
+        <div class="provenance-line">Transport: ${escapeHtml(data.transport_tls)}</div>
         ${data.profiles
           .map((p) => {
             const pct = Math.min(
@@ -650,16 +667,17 @@ document.getElementById("btn-run-benchmark").addEventListener("click", async (e)
               <div class="trace-panel">
                 <div class="trace-head">
                   <span class="trace-title">${escapeHtml(p.alg)}</span>
-                  <span class="status-badge ${p.hybrid ? "status-secure" : ""}">
-                    <span class="status-dot ${p.quantum_safe ? "ok" : "deny"}"></span>
-                    ${p.hybrid ? "Hybrid PQ (Default)" : p.quantum_safe ? "Pure FIPS 204 PQ" : "Classical (Quantum-Vulnerable)"}
-                  </span>
+                  ${
+                    p.quantum_safe
+                      ? `<span class="decision-plain">${p.hybrid ? "Hybrid PQ (Default)" : "Pure FIPS 204 PQ"}</span>`
+                      : `<span class="status-badge status-exception">Quantum-Vulnerable</span>`
+                  }
                 </div>
                 <div class="metrics-grid">
-                  <div class="metric-cell"><span>Authorization: DPoP</span><strong>${p.authorization_header_bytes} B</strong></div>
-                  <div class="metric-cell"><span>DPoP (inline_jwk)</span><strong>${p.dpop_inline_bytes} B</strong></div>
+                  <div class="metric-cell"><span>Authorization</span><strong>${p.authorization_header_bytes} B</strong></div>
+                  <div class="metric-cell"><span>DPoP (inline)</span><strong>${p.dpop_inline_bytes} B</strong></div>
                   <div class="metric-cell"><span>DPoP (kid_jku)</span><strong>${p.dpop_kid_bytes} B</strong></div>
-                  <div class="metric-cell"><span>Combined (inline)</span><strong>${p.combined_inline_bytes} B (${pct}% of 32 KB)</strong></div>
+                  <div class="metric-cell"><span>Combined</span><strong>${p.combined_inline_bytes} B (${pct}% of 32 KB)</strong></div>
                   <div class="metric-cell"><span>Token Sign</span><strong>${p.token_sign_ms} ms</strong></div>
                   <div class="metric-cell"><span>DPoP Sign</span><strong>${p.dpop_sign_ms} ms</strong></div>
                 </div>
@@ -679,13 +697,13 @@ document.getElementById("btn-run-benchmark").addEventListener("click", async (e)
   }
 });
 
-// Audit Tab
+// Audit Tab (badges for deny exceptions only; full row clickable for inline inspection)
 async function loadAudit() {
   const wrap = document.getElementById("audit-table-wrap");
   try {
     const { data } = await fetchJson("/api/audit?limit=40");
     if (!data.events.length) {
-      wrap.innerHTML = `<div class="empty-state">No audit events recorded yet. Run a delegation chain or attack first.</div>`;
+      wrap.innerHTML = `<div class="empty-state">No audit events yet. Run a chain or attack first.</div>`;
       return;
     }
     wrap.innerHTML = `
@@ -704,20 +722,34 @@ async function loadAudit() {
         <tbody>
           ${data.events
             .map(
-              (ev) => `
-            <tr>
+              (ev, idx) => `
+            <tr class="audit-row" data-audit-idx="${idx}" tabindex="0" aria-expanded="false">
               <td><code>#${ev.seq}</code></td>
               <td><code>${escapeHtml(ev.event_type)}</code></td>
               <td>
-                <span class="status-badge">
-                  <span class="status-dot ${ev.decision === "allow" ? "ok" : "deny"}"></span>
-                  ${escapeHtml(ev.decision)}
-                </span>
+                ${
+                  ev.decision === "deny"
+                    ? `<span class="status-badge status-exception">deny</span>`
+                    : `<span class="decision-plain">${escapeHtml(ev.decision)}</span>`
+                }
               </td>
               <td><code>${escapeHtml(ev.code)}</code></td>
               <td><code>${escapeHtml(ev.alg)}</code></td>
               <td><code>${escapeHtml(ev.caller_agent.split("/").pop())} &rarr; ${escapeHtml(ev.target_agent.split("/").pop())}</code></td>
               <td><code>${escapeHtml(ev.entry_hash.slice(0, 14))}…</code></td>
+            </tr>
+            <tr class="audit-detail-row" id="audit-detail-${idx}" hidden>
+              <td colspan="7"><pre>${escapeHtml(JSON.stringify({
+                seq: ev.seq,
+                ts: ev.ts,
+                txn: ev.txn,
+                jti: ev.jti,
+                sub: ev.sub,
+                hop: ev.hop,
+                prev_hash: ev.prev_hash,
+                entry_hash: ev.entry_hash,
+                details: ev.details,
+              }, null, 2))}</pre></td>
             </tr>
           `
             )
@@ -725,6 +757,24 @@ async function loadAudit() {
         </tbody>
       </table>
     `;
+
+    wrap.querySelectorAll("tr.audit-row").forEach((row) => {
+      const toggle = () => {
+        const idx = row.dataset.auditIdx;
+        const detailRow = document.getElementById(`audit-detail-${idx}`);
+        if (!detailRow) return;
+        const isOpen = !detailRow.hidden;
+        detailRow.hidden = isOpen;
+        row.setAttribute("aria-expanded", String(!isOpen));
+      };
+      row.addEventListener("click", toggle);
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      });
+    });
   } catch (err) {
     wrap.innerHTML = `<div class="feature-card">Failed to load audit log: ${escapeHtml(err.message)}</div>`;
   }
@@ -733,7 +783,7 @@ async function loadAudit() {
 document.getElementById("btn-refresh-audit").addEventListener("click", loadAudit);
 document.getElementById("btn-verify-audit").addEventListener("click", async () => {
   const banner = document.getElementById("audit-verify-banner");
-  banner.innerHTML = `<div class="trace-panel">Replaying full D1 SHA-256 hash chain and verifying MLDSA65-Ed25519 checkpoint…</div>`;
+  banner.innerHTML = `<div class="skeleton skeleton-row"></div>`;
   try {
     const { data: report } = await fetchJson("/api/audit/verify");
     banner.innerHTML = `
@@ -741,11 +791,11 @@ document.getElementById("btn-verify-audit").addEventListener("click", async () =
         <div class="trace-head">
           <span class="trace-title">
             <span class="status-dot ${report.ok ? "ok" : "deny"}"></span>
-            ${report.ok ? "Hash Chain & Hybrid PQ Checkpoint Verified" : "Audit Verification Failed"}
+            ${report.ok ? "Hash chain verified" : "Audit verification failed"}
           </span>
-          <span class="status-badge">${report.checked_events} events replayed</span>
+          <span class="${report.ok ? "decision-plain" : "status-badge status-exception"}">${report.checked_events} events replayed</span>
         </div>
-        <div class="provenance-line">Head Hash: ${escapeHtml(report.head_hash)} &middot; Checkpoint Alg: ${escapeHtml(report.checkpoint_alg || "n/a")} &middot; Verified: ${String(report.checkpoint_verified)}</div>
+        <div class="provenance-line">Head: ${escapeHtml(report.head_hash)} &middot; Alg: ${escapeHtml(report.checkpoint_alg || "n/a")} &middot; Verified: ${String(report.checkpoint_verified)}</div>
         ${report.error ? `<div class="provenance-line">Error: ${escapeHtml(report.error)}</div>` : ""}
       </div>
     `;

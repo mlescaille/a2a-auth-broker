@@ -105,6 +105,80 @@ describe("Broker HTTP input validation & edge cases", () => {
     );
     expect(res.status).toBe(404);
   });
+
+  it("sets standard security headers on JSON API and static ASSETS responses", async () => {
+    const env = makeMinimalEnv({
+      ASSETS: {
+        fetch: async () =>
+          new Response("<!doctype html><html><body>ok</body></html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          }),
+      } as unknown as Fetcher,
+    });
+
+    const apiRes = await brokerWorker.fetch(
+      new Request("https://a2a-broker.test/.well-known/openid-configuration"),
+      env
+    );
+    expect(apiRes.status).toBe(200);
+    expect(apiRes.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(apiRes.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(apiRes.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(apiRes.headers.get("Permissions-Policy")).toContain("camera=()");
+
+    const htmlRes = await brokerWorker.fetch(
+      new Request("https://a2a-broker.test/"),
+      env
+    );
+    expect(htmlRes.status).toBe(200);
+    expect(htmlRes.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(htmlRes.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(htmlRes.headers.get("X-Frame-Options")).toBe("DENY");
+  });
+
+  it("enforces per-IP rate limiting (429 + Retry-After) on public demo mutation routes", async () => {
+    const seenBuckets: string[] = [];
+    const env = makeMinimalEnv({
+      BROKER_COORDINATOR: {
+        getByName: () => ({
+          introspectToken: async () => ({ active: false, revoked: false }),
+          checkRateLimit: async (bucketKey: string) => {
+            seenBuckets.push(bucketKey);
+            return {
+              allowed: false,
+              remaining: 0,
+              reset_at: Math.floor(Date.now() / 1000) + 42,
+              retry_after: 42,
+            };
+          },
+        }),
+      } as unknown as BrokerEnv["BROKER_COORDINATOR"],
+    });
+
+    for (const [path, expectedScope] of [
+      ["/api/lab/attack", "lab_attack"],
+      ["/api/demo/run-chain", "demo_chain"],
+      ["/oauth/revoke", "oauth_revoke"],
+    ] as const) {
+      const res = await brokerWorker.fetch(
+        new Request(`https://a2a-broker.test${path}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "CF-Connecting-IP": "203.0.113.10",
+          },
+          body: JSON.stringify({}),
+        }),
+        env
+      );
+      expect(res.status).toBe(429);
+      expect(res.headers.get("Retry-After")).toBe("42");
+      expect(res.headers.get("X-RateLimit-Remaining")).toBe("0");
+      expect(await res.json()).toMatchObject({ error: "rate_limited", retry_after: 42 });
+      expect(seenBuckets).toContain(`${expectedScope}:203.0.113.10`);
+    }
+  });
 });
 
 describe("Agent discovery resilience", () => {

@@ -55,11 +55,79 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, DPoP",
 };
 
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
+function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(k)) headers.set(k, v);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function getClientIp(request: Request): string {
+  const cfIp = request.headers.get("CF-Connecting-IP");
+  if (cfIp) return cfIp.trim();
+  const xff = request.headers.get("X-Forwarded-For");
+  if (xff) return xff.split(",")[0]?.trim() || "unknown";
+  return "local";
+}
+
+async function checkPublicRateLimit(
+  request: Request,
+  env: BrokerEnv,
+  scope: string,
+  limit: number,
+  windowSeconds = 60
+): Promise<Response | null> {
+  const stub = env.BROKER_COORDINATOR.getByName("realm:default") as unknown as {
+    checkRateLimit?: (
+      bucketKey: string,
+      limit: number,
+      windowSeconds?: number
+    ) => Promise<{
+      allowed: boolean;
+      remaining: number;
+      reset_at: number;
+      retry_after: number;
+    }>;
+  };
+  if (typeof stub.checkRateLimit !== "function") return null;
+  const ip = getClientIp(request);
+  const res = await stub.checkRateLimit(`${scope}:${ip}`, limit, windowSeconds);
+  if (!res.allowed) {
+    return jsonResponse(
+      {
+        error: "rate_limited",
+        error_description: `Rate limit exceeded for ${scope}. Retry in ${res.retry_after}s.`,
+        retry_after: res.retry_after,
+      },
+      429,
+      {
+        "Retry-After": String(res.retry_after),
+        "X-RateLimit-Limit": String(limit),
+        "X-RateLimit-Remaining": "0",
+      }
+    );
+  }
+  return null;
+}
+
 function jsonResponse(data: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data, null, 2), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
+      ...SECURITY_HEADERS,
       ...CORS_HEADERS,
       ...extraHeaders,
     },
@@ -480,6 +548,7 @@ export default {
           headers: {
             "Content-Type": "application/statuslist+jwt",
             "Cache-Control": "public, max-age=5",
+            ...SECURITY_HEADERS,
             ...CORS_HEADERS,
           },
         });
@@ -709,6 +778,8 @@ export default {
 
       // Cascade Revocation (by txn or jti)
       if (request.method === "POST" && pathname === "/oauth/revoke") {
+        const limited = await checkPublicRateLimit(request, env, "oauth_revoke", 30, 60);
+        if (limited) return limited;
         const body = await parseJsonOrFormBody(request);
         const txn = typeof body.txn === "string" ? body.txn : undefined;
         const jti = typeof body.jti === "string" ? body.jti : undefined;
@@ -884,6 +955,8 @@ export default {
 
       // Live 3-Hop Delegation Chain + Terminal agent-license Checkpoint Trigger
       if (request.method === "POST" && pathname === "/api/demo/run-chain") {
+        const limited = await checkPublicRateLimit(request, env, "demo_chain", 30, 60);
+        if (limited) return limited;
         const body = await parseJsonOrFormBody(request);
         const dpopMode: DpopHeaderMode =
           body.dpop_mode === "kid_jku" ? "kid_jku" : "inline_jwk";
@@ -909,6 +982,8 @@ export default {
 
       // Live 9-Scenario Attack Lab (7 A2A + 2 agent-license Mandate attacks)
       if (request.method === "POST" && pathname === "/api/lab/attack") {
+        const limited = await checkPublicRateLimit(request, env, "lab_attack", 45, 60);
+        if (limited) return limited;
         const body = await parseJsonOrFormBody(request);
         const scenario = body.scenario as AttackScenarioId;
         const valid: AttackScenarioId[] = [
@@ -934,7 +1009,7 @@ export default {
 
       // Static Assets fallback (Web Console & ADR Viewer)
       if (env.ASSETS) {
-        return await env.ASSETS.fetch(request);
+        return withSecurityHeaders(await env.ASSETS.fetch(request));
       }
 
       return jsonResponse({ error: "not_found", error_description: "Route not found" }, 404);

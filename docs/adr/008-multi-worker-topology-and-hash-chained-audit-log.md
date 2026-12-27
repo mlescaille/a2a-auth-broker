@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-04
+- **Extended by:** [ADR-009](009-agent-license-terminal-checkpoint-composition.md) (adds the 5th Worker, `a2a-tool-checkpoint`, for external terminal mandate enforcement)
 
 ## Context
 

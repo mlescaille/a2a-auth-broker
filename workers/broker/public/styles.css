@@ -218,6 +218,17 @@ a:hover {
   border-color: var(--hairline-strong);
 }
 
+.status-link {
+  color: var(--ink-muted);
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.status-link:hover {
+  color: var(--ink);
+  border-color: var(--hairline-strong);
+  background: var(--surface-3);
+}
+
 .status-dot {
   width: 6px;
   height: 6px;

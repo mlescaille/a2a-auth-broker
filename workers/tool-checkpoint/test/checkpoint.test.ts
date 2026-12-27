@@ -438,4 +438,38 @@ describe("a2a-tool-checkpoint Worker HTTP Integration", () => {
     expect(revResp.status).toBe(403);
     expect(await revResp.json()).toMatchObject({ code: "token_revoked" });
   });
+
+  it("returns 400 invalid_request on malformed JSON and includes security headers", async () => {
+    const h = await createTestHarness();
+
+    const healthResp = await checkpointWorker.fetch(
+      new Request(`${h.checkpointOrigin}/health`),
+      h.env
+    );
+    expect(healthResp.status).toBe(200);
+    expect(healthResp.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(healthResp.headers.get("X-Frame-Options")).toBe("DENY");
+
+    const badEval = await checkpointWorker.fetch(
+      new Request(`${h.checkpointOrigin}/access/v1/evaluation`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{bad-json",
+      }),
+      h.env
+    );
+    expect(badEval.status).toBe(400);
+    expect(await badEval.json()).toMatchObject({ error: "invalid_request" });
+
+    const arrayInvoke = await checkpointWorker.fetch(
+      new Request(`${h.checkpointOrigin}/v1/invoke`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "[\"not-an-object\"]",
+      }),
+      h.env
+    );
+    expect(arrayInvoke.status).toBe(400);
+    expect(await arrayInvoke.json()).toMatchObject({ error: "invalid_request" });
+  });
 });

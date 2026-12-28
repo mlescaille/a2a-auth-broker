@@ -601,7 +601,7 @@ button:disabled {
 }
 
 .worker-inspector .metrics-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.85fr);
 }
 
 .worker-inspector .metric-cell strong {

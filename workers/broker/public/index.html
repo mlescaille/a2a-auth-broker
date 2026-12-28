@@ -94,7 +94,7 @@
           <div>
             <h1 class="page-title">Inter-Agent Auth Broker</h1>
             <p class="page-lead">
-              Hybrid <code>MLDSA65-Ed25519</code> token exchange, DPoP replay guards, cascade revocation, and an external <code>agent-license</code> checkpoint across 5 Cloudflare Workers.
+              Hybrid <code>MLDSA65-Ed25519</code> delegation, DPoP replay guards, and an external <code>agent-license</code> checkpoint across 5 Cloudflare Workers.
             </p>
           </div>
           <div class="hero-links">
@@ -106,62 +106,68 @@
 
       <!-- TAB 1: LIVE DELEGATION FLOW -->
       <section id="tab-flow" class="panel active">
-        <div id="topology-grid" class="topology-grid" aria-busy="true">
-          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
-          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
-          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
-          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
-          <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+        <div class="topology-shell">
+          <div id="topology-grid" class="topology-grid" aria-busy="true">
+            <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+            <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+            <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+            <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+            <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+          </div>
+
+          <div id="worker-inspector" class="worker-inspector" hidden></div>
         </div>
 
-        <div id="worker-inspector" class="worker-inspector" hidden></div>
-
-        <!-- Product Console Frame -->
+        <!-- Workbench Frame -->
         <div class="console-frame">
           <div class="console-toolbar">
-            <div class="toolbar-row">
-              <label class="field field-sub">
-                <span>Subject</span>
-                <input id="input-sub" class="text-input" type="text" value="user:alice" />
-              </label>
+            <label class="field field-sub">
+              <span>Subject</span>
+              <input id="input-sub" class="text-input" type="text" value="user:alice" />
+            </label>
 
-              <div class="field">
-                <span>Signature</span>
-                <div class="segmented" role="radiogroup" aria-label="Signature profile" data-seg="alg">
-                  <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="MLDSA65-Ed25519">MLDSA65-Ed25519</button>
-                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="ML-DSA-65">ML-DSA-65</button>
-                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="EdDSA">EdDSA</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <span>DPoP Header</span>
-                <div class="segmented" role="radiogroup" aria-label="DPoP header mode" data-seg="dpop_mode">
-                  <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="inline_jwk">inline_jwk</button>
-                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="kid_jku">kid_jku</button>
-                </div>
+            <div class="field">
+              <span>Signature</span>
+              <div class="segmented" role="radiogroup" aria-label="Signature profile" data-seg="alg">
+                <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="MLDSA65-Ed25519">MLDSA65-Ed25519</button>
+                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="ML-DSA-65">ML-DSA-65</button>
+                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="EdDSA">EdDSA</button>
               </div>
             </div>
 
-            <div class="toolbar-row toolbar-row-bottom">
-              <div class="field">
-                <span>Intent</span>
-                <div class="segmented" role="radiogroup" aria-label="User intent" data-seg="mandate_type">
-                  <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="user_goal">user_goal</button>
-                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="direct_request">direct_request</button>
-                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="agent_initiated">agent_initiated</button>
-                </div>
+            <div class="field">
+              <span>DPoP</span>
+              <div class="segmented" role="radiogroup" aria-label="DPoP header mode" data-seg="dpop_mode">
+                <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="inline_jwk">inline_jwk</button>
+                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="kid_jku">kid_jku</button>
               </div>
+            </div>
 
-              <div class="toolbar-actions">
-                <button class="btn-primary" id="btn-run-chain">Run chain</button>
+            <div class="field">
+              <span>Intent</span>
+              <div class="segmented" role="radiogroup" aria-label="User intent" data-seg="mandate_type">
+                <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="user_goal">user_goal</button>
+                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="direct_request">direct_request</button>
+                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="agent_initiated">agent_initiated</button>
               </div>
+            </div>
+
+            <div class="toolbar-actions">
+              <button class="btn-primary" id="btn-run-chain">Run chain</button>
             </div>
           </div>
 
           <div id="chain-output" class="console-body">
-            <div class="empty-state">
-              Run a chain to inspect RFC 8693 <code>act</code> provenance, PQ header budgets, AuthZEN decisions, and revocation across all 5 Workers.
+            <div class="empty-workbench">
+              <p class="empty-workbench-copy">
+                Execute a live 3-hop delegation chain across all 5 Workers to inspect RFC 8693 <code>act</code> provenance, PQ header budgets, AuthZEN decisions, and cascade revocation.
+              </p>
+              <div class="preset-row">
+                <button type="button" class="preset-btn" data-preset="default">Hybrid PQ chain &rarr;</button>
+                <button type="button" class="preset-btn" data-preset="kid_jku">Compact kid_jku (10.7 KB) &rarr;</button>
+                <button type="button" class="preset-btn" data-preset="downgrade">Test EdDSA downgrade block &rarr;</button>
+                <button type="button" class="preset-btn" data-preset="direct">1:1 direct_request intent &rarr;</button>
+              </div>
             </div>
           </div>
         </div>

@@ -357,7 +357,11 @@ async function loadOverview(refresh = false) {
     const brokerCard = `
       <div class="node-card featured">
         <div class="node-head">
-          <span class="node-name">a2a-broker</span>
+          <span class="node-name-wrap">
+            <span class="status-dot accent"></span>
+            <span class="node-name">a2a-broker</span>
+          </span>
+          <span class="decision-plain accent-value">Authority</span>
         </div>
         <div class="kv-row"><span>Tokens / Revoked</span><code>${data.broker.stats.total_tokens} / ${data.broker.stats.revoked_tokens}</code></div>
         <div class="kv-row"><span>Audit Seq</span><code>#${data.broker.stats.audit_seq}</code></div>
@@ -372,7 +376,7 @@ async function loadOverview(refresh = false) {
           <span class="node-name">${escapeHtml(ag.name)}</span>
           ${ag.online ? "" : `<span class="status-badge status-exception">Offline</span>`}
         </div>
-        <div class="kv-row"><span>Domain</span><code>${escapeHtml(ag.trustDomain)}</code></div>
+        <div class="kv-row"><span>Domain</span><code class="${ag.trustDomain.includes("external") ? "accent-value" : ""}">${escapeHtml(ag.trustDomain)}</code></div>
         <div class="kv-row"><span>Revocation</span><code>${escapeHtml(ag.revocationMode)}</code></div>
       </div>
     `
@@ -608,7 +612,7 @@ async function runAttack(id) {
       body: JSON.stringify({ scenario: id }),
     });
     if (data.blocked) {
-      statusEl.innerHTML = `<span class="decision-plain">Blocked &middot; ${data.duration_ms}ms</span>`;
+      statusEl.innerHTML = `<span class="decision-ok">&#10003; Blocked &middot; ${data.duration_ms}ms</span>`;
       ctaEl.textContent = "Re-run →";
       card.classList.add("blocked");
     } else {
@@ -669,7 +673,7 @@ document.getElementById("btn-run-benchmark").addEventListener("click", async (e)
                   <span class="trace-title">${escapeHtml(p.alg)}</span>
                   ${
                     p.quantum_safe
-                      ? `<span class="decision-plain">${p.hybrid ? "Hybrid PQ (Default)" : "Pure FIPS 204 PQ"}</span>`
+                      ? `<span class="${p.hybrid ? "decision-plain accent-value" : "decision-plain"}">${p.hybrid ? "Hybrid PQ (Default)" : "Pure FIPS 204 PQ"}</span>`
                       : `<span class="status-badge status-exception">Quantum-Vulnerable</span>`
                   }
                 </div>
@@ -793,7 +797,7 @@ document.getElementById("btn-verify-audit").addEventListener("click", async () =
             <span class="status-dot ${report.ok ? "ok" : "deny"}"></span>
             ${report.ok ? "Hash chain verified" : "Audit verification failed"}
           </span>
-          <span class="${report.ok ? "decision-plain" : "status-badge status-exception"}">${report.checked_events} events replayed</span>
+          <span class="${report.ok ? "decision-ok" : "status-badge status-exception"}">${report.checked_events} events replayed</span>
         </div>
         <div class="provenance-line">Head: ${escapeHtml(report.head_hash)} &middot; Alg: ${escapeHtml(report.checkpoint_alg || "n/a")} &middot; Verified: ${String(report.checkpoint_verified)}</div>
         ${report.error ? `<div class="provenance-line">Error: ${escapeHtml(report.error)}</div>` : ""}

@@ -13,6 +13,8 @@
   --on-primary: #ffffff;
   --primary-hover: #828fff;
   --primary-focus: #5e69d1;
+  --primary-soft: rgba(94, 106, 210, 0.14);
+  --primary-border: rgba(130, 143, 255, 0.38);
   --brand-secure: #7a7fad;
 
   --ink: #f7f8f8;
@@ -34,6 +36,7 @@
   --inverse-ink: #000000;
 
   --semantic-success: #27a644;
+  --semantic-success-ink: #46d369;
   --semantic-deny: #e5484d;
 
   /* Typography */
@@ -175,9 +178,9 @@ a:hover {
 }
 
 .tab-pill.active {
-  background: var(--surface-2);
+  background: var(--primary-soft);
   color: var(--ink);
-  border-color: var(--hairline);
+  border-color: var(--primary-border);
 }
 
 .tab-pill:focus-visible {
@@ -230,6 +233,17 @@ a:hover {
   color: var(--ink-subtle);
 }
 
+.decision-ok {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--semantic-success-ink);
+}
+
+.accent-value {
+  color: var(--primary-hover) !important;
+}
+
 .hero-links {
   display: flex;
   align-items: center;
@@ -239,7 +253,7 @@ a:hover {
 }
 
 .hero-links a {
-  color: var(--ink-muted);
+  color: var(--primary-hover);
 }
 
 .hero-links a:hover {
@@ -528,8 +542,14 @@ button:disabled {
 }
 
 .node-card.featured {
-  background: var(--surface-2);
-  border-color: var(--hairline-strong);
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+}
+
+.node-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .node-head {
@@ -674,7 +694,7 @@ button:disabled {
 }
 
 .trace-panel.ok-border {
-  border-color: var(--hairline-strong);
+  border-color: rgba(39, 166, 68, 0.4);
 }
 
 .trace-head {
@@ -798,9 +818,9 @@ pre {
 }
 
 .arch-step-btn.active {
-  background: var(--surface-2);
+  background: var(--primary-soft);
   color: var(--ink);
-  border-color: var(--primary);
+  border-color: var(--primary-border);
 }
 
 .arch-svg-wrap {
@@ -907,7 +927,7 @@ pre {
 
 .attack-card:hover {
   background: var(--surface-2);
-  border-color: var(--hairline-strong);
+  border-color: var(--primary-border);
 }
 
 .attack-card:focus-visible {
@@ -921,7 +941,7 @@ pre {
 }
 
 .attack-card.blocked {
-  border-color: var(--hairline-strong);
+  border-color: rgba(39, 166, 68, 0.35);
   background: var(--surface-2);
 }
 
@@ -942,7 +962,7 @@ pre {
 }
 
 .attack-cta {
-  color: var(--ink-muted);
+  color: var(--primary-hover);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1029,6 +1049,10 @@ tbody tr.audit-row:hover {
   background: var(--surface-2);
 }
 
+tbody tr.audit-row[aria-expanded="true"] {
+  background: var(--primary-soft);
+}
+
 tbody tr.audit-detail-row {
   background: var(--canvas);
 }
@@ -1086,8 +1110,8 @@ tbody tr:last-child td {
 }
 
 .adr-item.active {
-  background: var(--surface-2);
-  border-color: var(--primary);
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
   color: var(--ink);
 }
 

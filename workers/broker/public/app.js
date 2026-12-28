@@ -346,17 +346,45 @@ const chainConfig = {
   mandate_type: "user_goal",
 };
 
+function setSegValue(segKey, value) {
+  chainConfig[segKey] = value;
+  const group = document.querySelector(`.segmented[data-seg="${segKey}"]`);
+  if (!group) return;
+  group.querySelectorAll(".seg-btn").forEach((b) => {
+    const isActive = b.dataset.value === value;
+    b.classList.toggle("active", isActive);
+    b.setAttribute("aria-checked", String(isActive));
+  });
+}
+
 document.querySelectorAll(".segmented[data-seg]").forEach((group) => {
   const key = group.dataset.seg;
   group.querySelectorAll(".seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      chainConfig[key] = btn.dataset.value;
-      group.querySelectorAll(".seg-btn").forEach((b) => {
-        const isActive = b === btn;
-        b.classList.toggle("active", isActive);
-        b.setAttribute("aria-checked", String(isActive));
-      });
-    });
+    btn.addEventListener("click", () => setSegValue(key, btn.dataset.value));
+  });
+});
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const p = btn.dataset.preset;
+    if (p === "default") {
+      setSegValue("alg", "MLDSA65-Ed25519");
+      setSegValue("dpop_mode", "inline_jwk");
+      setSegValue("mandate_type", "user_goal");
+    } else if (p === "kid_jku") {
+      setSegValue("alg", "MLDSA65-Ed25519");
+      setSegValue("dpop_mode", "kid_jku");
+      setSegValue("mandate_type", "user_goal");
+    } else if (p === "downgrade") {
+      setSegValue("alg", "EdDSA");
+      setSegValue("dpop_mode", "inline_jwk");
+      setSegValue("mandate_type", "user_goal");
+    } else if (p === "direct") {
+      setSegValue("alg", "MLDSA65-Ed25519");
+      setSegValue("dpop_mode", "inline_jwk");
+      setSegValue("mandate_type", "direct_request");
+    }
+    document.getElementById("btn-run-chain").click();
   });
 });
 
@@ -394,15 +422,12 @@ function renderWorkerInspector(workerKey) {
 
   if (workerKey === "broker") {
     title = "a2a-broker";
-    subtitle = "Authority Worker · Durable Object + D1";
+    subtitle = "Authority Worker · BrokerCoordinatorDO + D1";
     archStep = 5;
     metrics = [
       ["Origin", data.broker.origin],
-      ["Default Alg", data.broker.default_alg],
+      ["Primary Key (kid)", data.broker.primary_kid || "n/a"],
       ["Transport PQ", data.broker.transport_pq],
-      ["Primary kid", data.broker.primary_kid || "n/a"],
-      ["Tokens / Revoked", `${data.broker.stats.total_tokens} / ${data.broker.stats.revoked_tokens}`],
-      ["Audit Seq", `#${data.broker.stats.audit_seq}`],
     ];
     links = [
       ["/.well-known/openid-configuration", `${data.broker.origin}/.well-known/openid-configuration`],
@@ -413,13 +438,11 @@ function renderWorkerInspector(workerKey) {
   } else if (workerKey === "checkpoint") {
     const cp = data.checkpoint || {};
     title = "Tool Checkpoint (a2a-tool-checkpoint)";
-    subtitle = "5th Worker · External agent-license PEP";
+    subtitle = "External agent-license/v1+pq Policy Enforcement Point";
     archStep = 10;
     const policies = cp.authzen_configuration?.policies || [];
     metrics = [
       ["Origin", cp.origin || "n/a"],
-      ["Spec", cp.health?.spec || "agent-license/v1+pq"],
-      ["Min Crypto Tier", cp.health?.min_crypto_tier || "hybrid_pq"],
       ["AuthZEN PDP", cp.authzen_configuration?.access_evaluation_endpoint || "n/a"],
       ["Mandate Policies", policies.join(", ") || "3 rules"],
     ];
@@ -438,12 +461,10 @@ function renderWorkerInspector(workerKey) {
     title = ag.name;
     subtitle = ag.id;
     archStep = ag.role === "orchestrator" ? 2 : ag.role === "researcher" ? 3 : 6;
+    const pinnedKey = ag.primary_kid || ag.primary_jkt || "n/a";
     metrics = [
       ["Origin", ag.origin],
-      ["Trust Domain", ag.trustDomain],
-      ["Revocation", ag.revocationMode],
-      ["Pinned kid", ag.primary_kid || "n/a"],
-      ["Pinned jkt", ag.primary_jkt || "n/a"],
+      ["Pinned Key (kid / jkt)", pinnedKey],
       ["Algorithms", (ag.supported_algs || []).join(", ") || "n/a"],
     ];
     links = [
@@ -514,10 +535,10 @@ async function loadOverview(refresh = false) {
       <button type="button" class="node-card" data-worker="broker" aria-pressed="false">
         <div class="node-head">
           <span class="node-name">a2a-broker</span>
-          <span class="decision-plain">Authority</span>
+          <span class="decision-plain">#${data.broker.stats.audit_seq}</span>
         </div>
-        <div class="kv-row"><span>Tokens / Revoked</span><code>${data.broker.stats.total_tokens} / ${data.broker.stats.revoked_tokens}</code></div>
-        <div class="kv-row"><span>Audit Seq</span><code>#${data.broker.stats.audit_seq}</code></div>
+        <div class="node-primary">Authority</div>
+        <div class="node-secondary">${data.broker.stats.total_tokens} tokens &middot; ${data.broker.stats.revoked_tokens} revoked</div>
       </button>
     `;
 
@@ -534,8 +555,8 @@ async function loadOverview(refresh = false) {
           <span class="node-name">${escapeHtml(ag.name)}</span>
           ${ag.online ? "" : `<span class="status-badge status-exception">Offline</span>`}
         </div>
-        <div class="kv-row"><span>Domain</span><code title="${escapeHtml(ag.trustDomain)}" class="${ag.trustDomain.includes("external") ? "accent-value" : ""}">${escapeHtml(ag.trustDomain)}</code></div>
-        <div class="kv-row"><span>Revocation</span><code title="${escapeHtml(ag.revocationMode)}">${escapeHtml(ag.revocationMode)}</code></div>
+        <div class="node-primary ${ag.trustDomain.includes("external") ? "accent-value" : ""}" title="${escapeHtml(ag.trustDomain)}">${escapeHtml(ag.trustDomain)}</div>
+        <div class="node-secondary">${escapeHtml(ag.revocationMode)}</div>
       </button>
     `
       )
@@ -547,8 +568,8 @@ async function loadOverview(refresh = false) {
           <span class="node-name">Tool Checkpoint</span>
           ${cpOnline ? "" : `<span class="status-badge status-exception">Offline</span>`}
         </div>
-        <div class="kv-row"><span>Boundary</span><code title="agent-license/v1+pq">agent-license/v1+pq</code></div>
-        <div class="kv-row"><span>PDP</span><code title="AuthZEN 1.0">AuthZEN 1.0</code></div>
+        <div class="node-primary" title="agent-license/v1+pq">agent-license/v1+pq</div>
+        <div class="node-secondary">AuthZEN 1.0</div>
       </button>
     `;
 

@@ -94,7 +94,7 @@
           <div>
             <h1 class="page-title">Inter-Agent Auth Broker</h1>
             <p class="page-lead">
-              Control what agents can delegate across trust boundaries, with instant revocation.
+              Least-privilege auth for multi-agent workflows. Revoke an entire chain in one click.
             </p>
           </div>
           <div class="hero-links">
@@ -158,15 +158,66 @@
           </div>
 
           <div id="chain-output" class="console-body">
-            <div class="empty-workbench">
-              <p class="empty-workbench-copy">
-                Execute a live 3-hop delegation chain across all 5 Workers to inspect RFC 8693 <code>act</code> provenance, PQ header budgets, AuthZEN decisions, and cascade revocation.
-              </p>
-              <div class="preset-row">
-                <button type="button" class="preset-btn" data-preset="default">Hybrid PQ chain &rarr;</button>
-                <button type="button" class="preset-btn" data-preset="kid_jku">Compact kid_jku (10.7 KB) &rarr;</button>
-                <button type="button" class="preset-btn" data-preset="downgrade">Test EdDSA downgrade block &rarr;</button>
-                <button type="button" class="preset-btn" data-preset="direct">1:1 direct_request intent &rarr;</button>
+            <div class="workbench-intro">
+              <div class="intro-col">
+                <div class="intro-heading">What happens when you run it</div>
+                <ol class="hop-walkthrough">
+                  <li>
+                    <span class="step-num">1</span>
+                    <div>
+                      <strong>Orchestrator &rarr; Partner Researcher</strong>
+                      <p><code>user:alice</code> starts a Q4 report task. The broker issues a read-only token scoped to the external partner.</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="step-num">2</span>
+                    <div>
+                      <strong>Partner Researcher &rarr; Executor</strong>
+                      <p>The partner exchanges its token for a narrower grant (<code>report.summarize</code> on <code>reports:q4</code>) bound to <code>Executor</code>.</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="step-num">3</span>
+                    <div>
+                      <strong>Executor &rarr; Tool Checkpoint</strong>
+                      <p><code>Executor</code> bridges the grant into a tool license verified outside the model under Alice's intent.</p>
+                    </div>
+                  </li>
+                </ol>
+              </div>
+
+              <div class="intro-col intro-col-scenarios">
+                <div class="intro-heading">Try a scenario</div>
+                <div class="scenario-list">
+                  <button type="button" class="scenario-row" data-preset="default">
+                    <div class="scenario-copy">
+                      <strong>Run normal 3-hop delegation</strong>
+                      <span>Watch permissions shrink across internal and external boundaries</span>
+                    </div>
+                    <span class="scenario-go">Run &rarr;</span>
+                  </button>
+                  <button type="button" class="scenario-row" data-preset="downgrade">
+                    <div class="scenario-copy">
+                      <strong>Try a classical EdDSA downgrade</strong>
+                      <span>Blocked immediately by hybrid post-quantum policy</span>
+                    </div>
+                    <span class="scenario-go">Run &rarr;</span>
+                  </button>
+                  <button type="button" class="scenario-row" data-preset="kid_jku">
+                    <div class="scenario-copy">
+                      <strong>Switch DPoP to key reference (kid_jku)</strong>
+                      <span>Cuts 3.5 KB of header overhead per hop</span>
+                    </div>
+                    <span class="scenario-go">Run &rarr;</span>
+                  </button>
+                  <button type="button" class="scenario-row" data-preset="direct">
+                    <div class="scenario-copy">
+                      <strong>Require exact 1:1 user request</strong>
+                      <span>Checkpoint rejects any call outside the exact user intent</span>
+                    </div>
+                    <span class="scenario-go">Run &rarr;</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

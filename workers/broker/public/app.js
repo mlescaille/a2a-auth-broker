@@ -364,7 +364,7 @@ document.querySelectorAll(".segmented[data-seg]").forEach((group) => {
   });
 });
 
-document.querySelectorAll(".preset-btn[data-preset]").forEach((btn) => {
+document.querySelectorAll("[data-preset]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const p = btn.dataset.preset;
     if (p === "default") {

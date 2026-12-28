@@ -340,11 +340,167 @@ document.querySelectorAll(".tab-pill").forEach((btn) => {
   btn.addEventListener("click", () => activateTab(btn.dataset.tab));
 });
 
+const chainConfig = {
+  alg: "MLDSA65-Ed25519",
+  dpop_mode: "inline_jwk",
+  mandate_type: "user_goal",
+};
+
+document.querySelectorAll(".segmented[data-seg]").forEach((group) => {
+  const key = group.dataset.seg;
+  group.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      chainConfig[key] = btn.dataset.value;
+      group.querySelectorAll(".seg-btn").forEach((b) => {
+        const isActive = b === btn;
+        b.classList.toggle("active", isActive);
+        b.setAttribute("aria-checked", String(isActive));
+      });
+    });
+  });
+});
+
+let latestOverviewData = null;
+let selectedWorkerKey = null;
+
+function renderWorkerInspector(workerKey) {
+  const panel = document.getElementById("worker-inspector");
+  const grid = document.getElementById("topology-grid");
+
+  if (!workerKey || !latestOverviewData) {
+    selectedWorkerKey = null;
+    panel.hidden = true;
+    panel.innerHTML = "";
+    grid.querySelectorAll(".node-card").forEach((el) => {
+      el.classList.remove("is-selected");
+      el.setAttribute("aria-pressed", "false");
+    });
+    return;
+  }
+
+  selectedWorkerKey = workerKey;
+  grid.querySelectorAll(".node-card").forEach((el) => {
+    const isHit = el.dataset.worker === workerKey;
+    el.classList.toggle("is-selected", isHit);
+    el.setAttribute("aria-pressed", String(isHit));
+  });
+
+  const data = latestOverviewData;
+  let title = "";
+  let subtitle = "";
+  let archStep = 0;
+  let metrics = [];
+  let links = [];
+
+  if (workerKey === "broker") {
+    title = "a2a-broker";
+    subtitle = "Authority Worker · Durable Object + D1";
+    archStep = 5;
+    metrics = [
+      ["Origin", data.broker.origin],
+      ["Default Alg", data.broker.default_alg],
+      ["Transport PQ", data.broker.transport_pq],
+      ["Primary kid", data.broker.primary_kid || "n/a"],
+      ["Tokens / Revoked", `${data.broker.stats.total_tokens} / ${data.broker.stats.revoked_tokens}`],
+      ["Audit Seq", `#${data.broker.stats.audit_seq}`],
+    ];
+    links = [
+      ["/.well-known/openid-configuration", `${data.broker.origin}/.well-known/openid-configuration`],
+      ["/.well-known/jwks.json", `${data.broker.origin}/.well-known/jwks.json`],
+      ["/statuslist", `${data.broker.origin}/statuslist`],
+      ["/health", `${data.broker.origin}/health`],
+    ];
+  } else if (workerKey === "checkpoint") {
+    const cp = data.checkpoint || {};
+    title = "Tool Checkpoint (a2a-tool-checkpoint)";
+    subtitle = "5th Worker · External agent-license PEP";
+    archStep = 10;
+    const policies = cp.authzen_configuration?.policies || [];
+    metrics = [
+      ["Origin", cp.origin || "n/a"],
+      ["Spec", cp.health?.spec || "agent-license/v1+pq"],
+      ["Min Crypto Tier", cp.health?.min_crypto_tier || "hybrid_pq"],
+      ["AuthZEN PDP", cp.authzen_configuration?.access_evaluation_endpoint || "n/a"],
+      ["Mandate Policies", policies.join(", ") || "3 rules"],
+    ];
+    if (cp.origin) {
+      links = [
+        ["/.well-known/authzen-configuration", `${cp.origin}/.well-known/authzen-configuration`],
+        ["/health", `${cp.origin}/health`],
+      ];
+    }
+  } else {
+    const ag = (data.agents || []).find((a) => a.role === workerKey || a.id === workerKey);
+    if (!ag) {
+      renderWorkerInspector(null);
+      return;
+    }
+    title = ag.name;
+    subtitle = ag.id;
+    archStep = ag.role === "orchestrator" ? 2 : ag.role === "researcher" ? 3 : 6;
+    metrics = [
+      ["Origin", ag.origin],
+      ["Trust Domain", ag.trustDomain],
+      ["Revocation", ag.revocationMode],
+      ["Pinned kid", ag.primary_kid || "n/a"],
+      ["Pinned jkt", ag.primary_jkt || "n/a"],
+      ["Algorithms", (ag.supported_algs || []).join(", ") || "n/a"],
+    ];
+    links = [
+      ["/.well-known/agent-card.json", `${ag.origin}/.well-known/agent-card.json`],
+      ["/.well-known/jwks.json", `${ag.origin}/.well-known/jwks.json`],
+    ];
+  }
+
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="trace-head">
+      <div>
+        <span class="trace-title">${escapeHtml(title)}</span>
+        <div class="decision-plain">${escapeHtml(subtitle)}</div>
+      </div>
+      <div class="btn-group">
+        <button type="button" class="btn-secondary btn-compact" id="btn-inspector-arch">View in Architecture &rarr;</button>
+        <button type="button" class="btn-secondary btn-compact" id="btn-inspector-close">Close</button>
+      </div>
+    </div>
+    <div class="metrics-grid">
+      ${metrics
+        .map(
+          ([label, val]) =>
+            `<div class="metric-cell"><span>${escapeHtml(label)}</span><strong>${escapeHtml(val)}</strong></div>`
+        )
+        .join("")}
+    </div>
+    <div class="inspector-links">
+      ${links
+        .map(
+          ([label, href]) =>
+            `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer">${escapeHtml(label)} &#8599;</a>`
+        )
+        .join("")}
+    </div>
+  `;
+
+  document.getElementById("btn-inspector-close").addEventListener("click", () => renderWorkerInspector(null));
+  document.getElementById("btn-inspector-arch").addEventListener("click", () => {
+    activateTab("arch");
+    renderArchStep(archStep);
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && selectedWorkerKey) {
+    renderWorkerInspector(null);
+  }
+});
+
 async function loadOverview(refresh = false) {
   const pill = document.getElementById("broker-health-pill");
   const grid = document.getElementById("topology-grid");
   try {
     const { data } = await fetchJson(`/api/overview${refresh ? "?refresh=1" : ""}`);
+    latestOverviewData = data;
     const onlineCount = data.agents.filter((a) => a.online).length;
     const cpOnline = data.checkpoint?.online === true;
     const totalOnline = 1 + onlineCount + (cpOnline ? 1 : 0);
@@ -355,47 +511,55 @@ async function loadOverview(refresh = false) {
     `;
 
     const brokerCard = `
-      <div class="node-card featured">
+      <button type="button" class="node-card" data-worker="broker" aria-pressed="false">
         <div class="node-head">
-          <span class="node-name-wrap">
-            <span class="status-dot accent"></span>
-            <span class="node-name">a2a-broker</span>
-          </span>
-          <span class="decision-plain accent-value">Authority</span>
+          <span class="node-name">a2a-broker</span>
+          <span class="decision-plain">Authority</span>
         </div>
         <div class="kv-row"><span>Tokens / Revoked</span><code>${data.broker.stats.total_tokens} / ${data.broker.stats.revoked_tokens}</code></div>
         <div class="kv-row"><span>Audit Seq</span><code>#${data.broker.stats.audit_seq}</code></div>
-      </div>
+      </button>
     `;
 
     const peerCards = data.agents
       .map(
         (ag) => `
-      <div class="node-card">
+      <button type="button" class="node-card" data-worker="${escapeHtml(ag.role)}" aria-pressed="false">
         <div class="node-head">
           <span class="node-name">${escapeHtml(ag.name)}</span>
           ${ag.online ? "" : `<span class="status-badge status-exception">Offline</span>`}
         </div>
         <div class="kv-row"><span>Domain</span><code class="${ag.trustDomain.includes("external") ? "accent-value" : ""}">${escapeHtml(ag.trustDomain)}</code></div>
         <div class="kv-row"><span>Revocation</span><code>${escapeHtml(ag.revocationMode)}</code></div>
-      </div>
+      </button>
     `
       )
       .join("");
 
     const cpCard = `
-      <div class="node-card">
+      <button type="button" class="node-card" data-worker="checkpoint" aria-pressed="false">
         <div class="node-head">
           <span class="node-name">Tool Checkpoint</span>
           ${cpOnline ? "" : `<span class="status-badge status-exception">Offline</span>`}
         </div>
         <div class="kv-row"><span>Boundary</span><code>agent-license/v1+pq</code></div>
         <div class="kv-row"><span>PDP</span><code>AuthZEN 1.0</code></div>
-      </div>
+      </button>
     `;
 
     grid.setAttribute("aria-busy", "false");
     grid.innerHTML = brokerCard + peerCards + cpCard;
+
+    grid.querySelectorAll(".node-card[data-worker]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const key = card.dataset.worker;
+        renderWorkerInspector(selectedWorkerKey === key ? null : key);
+      });
+    });
+
+    if (selectedWorkerKey) {
+      renderWorkerInspector(selectedWorkerKey);
+    }
   } catch (err) {
     pill.className = "status-badge status-exception";
     pill.innerHTML = `<span class="status-dot deny"></span><span>Overview error</span>`;
@@ -422,9 +586,9 @@ document.getElementById("btn-run-chain").addEventListener("click", async (e) => 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         sub: document.getElementById("input-sub").value.trim() || "user:alice",
-        alg: document.getElementById("select-alg").value,
-        dpop_mode: document.getElementById("select-dpop-mode").value,
-        mandate_type: document.getElementById("select-mandate").value,
+        alg: chainConfig.alg,
+        dpop_mode: chainConfig.dpop_mode,
+        mandate_type: chainConfig.mandate_type,
       }),
     });
 

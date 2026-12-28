@@ -114,40 +114,48 @@
           <div class="node-card skeleton-card"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
         </div>
 
+        <div id="worker-inspector" class="worker-inspector" hidden></div>
+
         <!-- Product Console Frame -->
         <div class="console-frame">
           <div class="console-toolbar">
-            <div class="field-group">
-              <label class="field">
+            <div class="toolbar-row">
+              <label class="field field-sub">
                 <span>Subject</span>
                 <input id="input-sub" class="text-input" type="text" value="user:alice" />
               </label>
-              <label class="field">
+
+              <div class="field">
                 <span>Signature</span>
-                <select id="select-alg" class="text-input">
-                  <option value="MLDSA65-Ed25519" selected>MLDSA65-Ed25519</option>
-                  <option value="ML-DSA-65">ML-DSA-65</option>
-                  <option value="EdDSA">EdDSA</option>
-                </select>
-              </label>
-              <label class="field">
+                <div class="segmented" role="radiogroup" aria-label="Signature profile" data-seg="alg">
+                  <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="MLDSA65-Ed25519">MLDSA65-Ed25519</button>
+                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="ML-DSA-65">ML-DSA-65</button>
+                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="EdDSA">EdDSA</button>
+                </div>
+              </div>
+
+              <div class="field">
                 <span>DPoP Header</span>
-                <select id="select-dpop-mode" class="text-input">
-                  <option value="inline_jwk" selected>inline_jwk</option>
-                  <option value="kid_jku">kid_jku</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Mandate</span>
-                <select id="select-mandate" class="text-input">
-                  <option value="user_goal" selected>user_goal</option>
-                  <option value="direct_request">direct_request</option>
-                  <option value="agent_initiated">agent_initiated</option>
-                </select>
-              </label>
+                <div class="segmented" role="radiogroup" aria-label="DPoP header mode" data-seg="dpop_mode">
+                  <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="inline_jwk">inline_jwk</button>
+                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="kid_jku">kid_jku</button>
+                </div>
+              </div>
             </div>
-            <div class="toolbar-actions">
-              <button class="btn-primary" id="btn-run-chain">Run chain</button>
+
+            <div class="toolbar-row toolbar-row-bottom">
+              <div class="field">
+                <span>Mandate</span>
+                <div class="segmented" role="radiogroup" aria-label="Terminal mandate" data-seg="mandate_type">
+                  <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-value="user_goal">user_goal</button>
+                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="direct_request">direct_request</button>
+                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="agent_initiated">agent_initiated</button>
+                </div>
+              </div>
+
+              <div class="toolbar-actions">
+                <button class="btn-primary" id="btn-run-chain">Run chain</button>
+              </div>
             </div>
           </div>
 

@@ -468,7 +468,7 @@ function renderWorkerInspector(workerKey) {
       ${metrics
         .map(
           ([label, val]) =>
-            `<div class="metric-cell"><span>${escapeHtml(label)}</span><strong>${escapeHtml(val)}</strong></div>`
+            `<div class="metric-cell"><span>${escapeHtml(label)}</span><strong title="${escapeHtml(val)}">${escapeHtml(val)}</strong></div>`
         )
         .join("")}
     </div>
@@ -521,7 +521,12 @@ async function loadOverview(refresh = false) {
       </button>
     `;
 
-    const peerCards = data.agents
+    const roleOrder = { orchestrator: 0, researcher: 1, executor: 2 };
+    const orderedAgents = [...(data.agents || [])].sort(
+      (a, b) => (roleOrder[a.role] ?? 99) - (roleOrder[b.role] ?? 99)
+    );
+
+    const peerCards = orderedAgents
       .map(
         (ag) => `
       <button type="button" class="node-card" data-worker="${escapeHtml(ag.role)}" aria-pressed="false">
@@ -529,8 +534,8 @@ async function loadOverview(refresh = false) {
           <span class="node-name">${escapeHtml(ag.name)}</span>
           ${ag.online ? "" : `<span class="status-badge status-exception">Offline</span>`}
         </div>
-        <div class="kv-row"><span>Domain</span><code class="${ag.trustDomain.includes("external") ? "accent-value" : ""}">${escapeHtml(ag.trustDomain)}</code></div>
-        <div class="kv-row"><span>Revocation</span><code>${escapeHtml(ag.revocationMode)}</code></div>
+        <div class="kv-row"><span>Domain</span><code title="${escapeHtml(ag.trustDomain)}" class="${ag.trustDomain.includes("external") ? "accent-value" : ""}">${escapeHtml(ag.trustDomain)}</code></div>
+        <div class="kv-row"><span>Revocation</span><code title="${escapeHtml(ag.revocationMode)}">${escapeHtml(ag.revocationMode)}</code></div>
       </button>
     `
       )
@@ -542,8 +547,8 @@ async function loadOverview(refresh = false) {
           <span class="node-name">Tool Checkpoint</span>
           ${cpOnline ? "" : `<span class="status-badge status-exception">Offline</span>`}
         </div>
-        <div class="kv-row"><span>Boundary</span><code>agent-license/v1+pq</code></div>
-        <div class="kv-row"><span>PDP</span><code>AuthZEN 1.0</code></div>
+        <div class="kv-row"><span>Boundary</span><code title="agent-license/v1+pq">agent-license/v1+pq</code></div>
+        <div class="kv-row"><span>PDP</span><code title="AuthZEN 1.0">AuthZEN 1.0</code></div>
       </button>
     `;
 

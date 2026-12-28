@@ -529,13 +529,30 @@ button:disabled {
 }
 
 .node-card {
-  padding: 16px 18px;
-  min-height: 112px;
+  padding: 14px 15px;
+  min-height: 108px;
   width: 100%;
   text-align: left;
   font: inherit;
   color: inherit;
   cursor: pointer;
+}
+
+.node-card .kv-row {
+  align-items: baseline;
+}
+
+.node-card .kv-row span {
+  flex-shrink: 0;
+}
+
+.node-card .kv-row code {
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: normal;
+  min-width: 0;
 }
 
 .node-card:hover {
@@ -567,8 +584,17 @@ button:disabled {
   margin-bottom: var(--space-lg);
 }
 
+.worker-inspector .metrics-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .worker-inspector .metric-cell strong {
-  word-break: break-all;
+  display: block;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: normal;
 }
 
 .inspector-links {
@@ -1309,6 +1335,9 @@ tbody tr:last-child td {
   .topology-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .worker-inspector .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .field-group {
     grid-template-columns: repeat(2, minmax(140px, 1fr));
   }
@@ -1318,6 +1347,9 @@ tbody tr:last-child td {
 }
 
 @media (max-width: 768px) {
+  .worker-inspector .metrics-grid {
+    grid-template-columns: 1fr;
+  }
   .field-group {
     grid-template-columns: 1fr;
   }
